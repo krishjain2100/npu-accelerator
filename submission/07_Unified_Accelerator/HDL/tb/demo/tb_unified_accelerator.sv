@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module tb_unified_accelerator;
-    parameter ROOT = "/home/cs5240045/submission";
+    parameter ROOT = ".";
     parameter INPUT_FILE = {ROOT, "/inputs/unified/mlp.hex"};
     localparam PREPARED_INPUT = INPUT_FILE != "";
     localparam int MODEL_ID =
@@ -20,8 +20,8 @@ module tb_unified_accelerator;
     parameter int P = 8;
     parameter int TRANSFORMER_P = 16;
     parameter int AUDIO_K_PAR=16;
-    parameter int AUDIO_S0=10,AUDIO_S1=6,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
-                  AUDIO_S5=6,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
+    parameter int AUDIO_S0=8,AUDIO_S1=5,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
+                  AUDIO_S5=5,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
 
     logic clk = 0;
     logic reset = 1;

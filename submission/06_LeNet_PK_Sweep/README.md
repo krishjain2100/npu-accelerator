@@ -4,7 +4,7 @@ This folder reuses the `lenet` top module from `../02_LeNet_MNIST/HDL/rtl/`: thr
 
 ## HDL used
 
-Hand-written SystemVerilog (`.sv`, IEEE 1800-2012) with shared parameter headers (`.svh`). No HLS.
+SystemVerilog (`.sv`, IEEE 1800-2012) with shared parameter headers (`.svh`). No HLS.
 
 ## Tool name and version
 

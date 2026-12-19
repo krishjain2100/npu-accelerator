@@ -24,8 +24,8 @@ module unified_accelerator_top #(
     parameter int TRANSFORMER_P = 16,
     parameter int LENET_IMAGE_SLOTS=2, AUDIO_IMAGE_SLOTS=3,
     parameter int AUDIO_K_PAR=16,
-    parameter int AUDIO_S0=10,AUDIO_S1=6,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
-                  AUDIO_S5=6,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7,
+    parameter int AUDIO_S0=8,AUDIO_S1=5,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
+                  AUDIO_S5=5,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7,
     // Model Selection IDs
     localparam logic [2:0] MODEL_MLP      = 3'b000,
     localparam logic [2:0] MODEL_LENET    = 3'b001,
@@ -176,6 +176,7 @@ module unified_accelerator_top #(
     // The runner generates these tables for this P.
     // -------------------------------------------------------------------------
     lenet #(.P(P),.IMAGE_SLOTS(LENET_IMAGE_SLOTS),.OUTPUT_BACKPRESSURE(1'b1),
+        .C1_SHIFT(6),.C2_SHIFT(9),.C3_SHIFT(9),.FC1_SHIFT(9), // trained model's shifts
         .C1_W_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c1_weights.hex"}), .C1_B_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c1_bias.hex"}),
         .C2_W_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c2_weights.hex"}), .C2_B_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c2_bias.hex"}),
         .C3_W_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c3_weights.hex"}), .C3_B_FILE({ROOT, "/07_Unified_Accelerator/HDL/mem/lenet_p8_k5/tb_c3_bias.hex"}),

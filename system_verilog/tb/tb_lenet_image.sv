@@ -26,8 +26,8 @@ module tb_lenet_image #(
             cross_overlap <= cross_overlap+1;
     end
     lenet #(.P(P),.K_PAR(K_PAR),.C1_K_PAR(C1_K_PAR),.C2_K_PAR(C2_K_PAR),.C3_K_PAR(C3_K_PAR),
-      .IMAGE_SLOTS(IMAGE_SLOTS),.C1_SHIFT(0),.C2_SHIFT(2),
-      .C3_SHIFT(4),.FC1_SHIFT(3),.OUTPUT_BACKPRESSURE(1),
+      .IMAGE_SLOTS(IMAGE_SLOTS),.C1_SHIFT(6),.C2_SHIFT(9),
+      .C3_SHIFT(9),.FC1_SHIFT(9),.OUTPUT_BACKPRESSURE(1),
       .C1_W_FILE({ROM_DIR,"/tb_c1_weights.hex"}),
       .C1_B_FILE({ROM_DIR,"/tb_c1_bias.hex"}),
       .C2_W_FILE({ROM_DIR,"/tb_c2_weights.hex"}),

@@ -14,6 +14,7 @@ import sys
 import re
 import math
 import json
+import random
 import zipfile
 import urllib.request
 import argparse
@@ -131,9 +132,53 @@ def build_vocab(train_tsv, vocab_size=2048):
     return vocab
 
 
+def split_training_rows(train_tsv, fraction, seed):
+    """Hold out full sentences from train.tsv for choosing the epoch.
+
+    train.tsv mixes full sentences with phrases cut from them. The held-out rows are
+    sentences that are not part of any longer row, and every training row contained in a
+    held-out sentence is dropped, so no validation text is seen in training.
+    Returns (training rows, validation rows) as (text, label) lists.
+    """
+    rows = []
+    with open(train_tsv, "r", encoding="utf-8") as f:
+        f.readline()
+        for line in f:
+            parts = line.strip().split("\t")
+            if len(parts) >= 2 and parts[1] in ("0", "1"):
+                rows.append((parts[0].strip(), int(parts[1])))
+
+    def spans(words):
+        return (tuple(words[i:j]) for i in range(len(words)) for j in range(i + 1, len(words) + 1))
+
+    covered, sentences = set(), []
+    for text in sorted({text for text, _ in rows}, key=lambda t: (-len(t.split()), t)):
+        words = text.split()
+        if tuple(words) not in covered:
+            sentences.append(text)
+            covered.update(spans(words))
+    picked = sorted(sentences)
+    random.Random(seed).shuffle(picked)
+    held = set(picked[:round(len(picked) * fraction)])
+    hidden = {span for text in held for span in spans(text.split())}
+    train = [row for row in rows if tuple(row[0].split()) not in hidden]
+    val = [row for row in rows if row[0] in held]
+    print(f"Split: {len(train)} training rows, {len(val)} held-out sentences, "
+          f"{len(rows) - len(train) - len(val)} overlapping rows dropped")
+    return train, val
+
+
 class SST2Dataset(Dataset):
-    def __init__(self, tsv_file, vocab, max_len=32, vocab_size=2048, max_samples=None):
-        self.samples = []
+    def __init__(self, tsv_file, vocab, max_len=32, vocab_size=2048, max_samples=None, rows=None):
+        self.samples = list(rows or [])
+        if rows is None:
+            self.load(tsv_file, max_samples)
+
+        self.vocab = vocab
+        self.max_len = max_len
+        self.vocab_size = vocab_size
+
+    def load(self, tsv_file, max_samples):
         with open(tsv_file, "r", encoding="utf-8") as f:
             header = f.readline()
             for line in f:
@@ -147,10 +192,6 @@ class SST2Dataset(Dataset):
                     self.samples.append((text, label))
                     if max_samples and len(self.samples) >= max_samples:
                         break
-
-        self.vocab = vocab
-        self.max_len = max_len
-        self.vocab_size = vocab_size
 
     def __len__(self):
         return len(self.samples)
@@ -692,7 +733,8 @@ def train_model(args):
     data_dir = args.data_dir
     checkpoint_path = os.path.join(args.outdir, "best_sst2_model.pt")
     vocab_path = os.path.join(args.outdir, "vocab.json")
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(args.device)
+    torch.manual_seed(args.seed)
 
     if args.export_only and os.path.exists(checkpoint_path):
         print(f"\n==> Fast export mode: Loading model checkpoint from {checkpoint_path}...")
@@ -721,10 +763,15 @@ def train_model(args):
     vocab = build_vocab(train_tsv, vocab_size=args.vocab_size)
     print(f"Vocabulary size: {len(vocab)} words (including special tokens)")
 
-    train_dataset = SST2Dataset(train_tsv, vocab, max_len=args.seq_len, vocab_size=args.vocab_size, max_samples=args.max_train_samples)
+    # The vocabulary counts words over all of train.tsv, so token IDs do not depend on the split.
+    train_rows, val_rows = split_training_rows(train_tsv, args.val_fraction, args.seed)
+    train_dataset = SST2Dataset(None, vocab, max_len=args.seq_len, vocab_size=args.vocab_size,
+                                rows=train_rows[:args.max_train_samples])
+    val_dataset = SST2Dataset(None, vocab, max_len=args.seq_len, vocab_size=args.vocab_size, rows=val_rows)
     dev_dataset = SST2Dataset(dev_tsv, vocab, max_len=args.seq_len, vocab_size=args.vocab_size)
 
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False)
     dev_loader = DataLoader(dev_dataset, batch_size=args.batch_size, shuffle=False)
 
     print(f"\n==> Initializing SST-2 Transformer Model on device: {device}")
@@ -746,6 +793,7 @@ def train_model(args):
 
     print(f"\n==> Training for {args.epochs} Epochs on SST-2 ({len(train_dataset)} train samples)...")
     best_acc = 0.0
+    history = []
 
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -771,7 +819,8 @@ def train_model(args):
         train_acc = train_correct / train_total
         avg_train_loss = train_loss / train_total
 
-        val_acc, val_loss = evaluate(model, dev_loader, device)
+        val_acc, val_loss = evaluate(model, val_loader, device)
+        history.append({"epoch": epoch, "train_accuracy": train_acc, "validation_accuracy": val_acc})
         print(f"Epoch {epoch:02d}/{args.epochs:02d} | Train Loss: {avg_train_loss:.4f} | Train Acc: {train_acc*100:.2f}% | Val Loss: {val_loss:.4f} | Val Acc: {val_acc*100:.2f}%")
 
         if val_acc > best_acc:
@@ -783,6 +832,16 @@ def train_model(args):
     # Load best checkpoint
     if os.path.exists(checkpoint_path):
         model.load_state_dict(torch.load(checkpoint_path, map_location=device))
+
+    # The SST-2 dev set is only read here, after the epoch is fixed.
+    dev_acc, _ = evaluate(model, dev_loader, device)
+    print(f"FP32 accuracy on the SST-2 dev set: {dev_acc*100:.2f}% ({len(dev_dataset)} sentences)")
+    with open(os.path.join(args.outdir, "metrics.json"), "w") as f:
+        json.dump({"seed": args.seed, "epochs": args.epochs, "batch_size": args.batch_size, "lr": args.lr,
+                   "val_fraction": args.val_fraction, "training_rows": len(train_dataset),
+                   "validation_sentences": len(val_dataset), "history": history,
+                   "selected_epoch": max(history, key=lambda h: h["validation_accuracy"])["epoch"],
+                   "fp32_dev_accuracy": dev_acc}, f, indent=2)
 
     # Export to RTL Memory Files
     export_model_to_rtl(model, vocab, args.outdir, P=args.p)
@@ -815,6 +874,10 @@ if __name__ == "__main__":
     parser.add_argument("--data-dir", type=str, default=default_data_dir)
     parser.add_argument("--outdir", type=str, default=default_outdir)
     parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--val-fraction", type=float, default=0.1,
+                        help="share of full training sentences held out to choose the epoch")
+    parser.add_argument("--device", default="cpu", help="cpu gives repeatable weights")
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--max-train-samples", type=int, default=None, help="Limit samples for quick test")

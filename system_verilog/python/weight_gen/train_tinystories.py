@@ -574,6 +574,7 @@ def run_bit_exact_simulation(quant_data, prompt_tokens, max_gen_len, outdir):
     b_lm = quant_data["b_lm"]
 
     generated_tokens = list(prompt_tokens)
+    all_logits = []
 
     for step in range(len(prompt_tokens) - 1, max_gen_len - 1):
         cur_len = len(generated_tokens)
@@ -612,8 +613,9 @@ def run_bit_exact_simulation(quant_data, prompt_tokens, max_gen_len, outdir):
                 best_token = v
 
         generated_tokens.append(best_token)
+        all_logits.extend(logits)
 
-    # Save prompt_tokens.mem and expected_tokens.mem
+    # Save prompt_tokens.mem, expected_tokens.mem and the logits behind each generated token
     with open(os.path.join(outdir, "prompt_tokens.mem"), "w") as f:
         for val in prompt_tokens: f.write(f"{val:04x}\n")
         for _ in range(T - len(prompt_tokens)): f.write("0000\n")
@@ -621,6 +623,9 @@ def run_bit_exact_simulation(quant_data, prompt_tokens, max_gen_len, outdir):
     with open(os.path.join(outdir, "expected_tokens.mem"), "w") as f:
         for val in generated_tokens: f.write(f"{val:04x}\n")
         for _ in range(T - len(generated_tokens)): f.write("0000\n")
+
+    with open(os.path.join(outdir, "expected_logits.mem"), "w") as f:
+        for val in all_logits: f.write(f"{val & 0xffffffff:08x}\n")
 
     return generated_tokens
 
@@ -635,11 +640,14 @@ def main():
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
     parser.add_argument("--lr", type=float, default=2e-3, help="Learning rate")
     parser.add_argument("--max-steps", type=int, default=2500, help="Max training batches (0 for full epochs)")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--device", default="cpu", help="cpu gives repeatable weights")
     parser.add_argument("--prompt", default="once upon a time there was", help="Inference prompt")
     parser.add_argument("--gen-tokens", type=int, default=5, help="Tokens to generate")
     args = parser.parse_args()
 
-    device = torch.device("cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
+    os.makedirs(args.outdir, exist_ok=True)
+    device = torch.device(args.device)
     print(f"==> Using device: {device}")
 
     # 1. Load Text and Build Tokenizer
@@ -659,7 +667,7 @@ def main():
     dataloader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
 
     # 3. Initialize Model
-    torch.manual_seed(42)
+    torch.manual_seed(args.seed)
     print("==> Initializing TinyStories GPT (2-Layer, 4-Head, D=64, D_FF=256)...")
     model = TinyStoriesGPT(
         vocab_size=512, seq_len=32, d_model=64, num_heads=4, d_ff=256, num_layers=2

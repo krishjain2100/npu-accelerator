@@ -1,14 +1,12 @@
 # MLP: downloaded dataset, simulation outputs, Python caches
 verilog/MLP/data/
-verilog/MLP/out/
-verilog/MLP_v2/out/
 __pycache__/
 *.vvp
 *.vcd
 *.fst
 *.hex
 *.txt
-!ReportTODO.txt
+!requirements.txt
 system_verilog/mem/
 system_verilog/preProcess/mini_speech_commands.zip
 system_verilog/preProcess/__pycache__/
@@ -20,9 +18,9 @@ benchmark_results/
 *.mem
 *.ubyte
 data/
-system_verilog/demo/out/
-system_verilog/demo/waves/
-system_verilog/demo/logs/
+/demo/out/
+/demo/waves/
+/demo/logs/
 
 # Generated RTL run logs, vectors and simulation outputs
 system_verilog/out/
@@ -35,11 +33,16 @@ system_verilog/preProcess/speech_commands_v0.01.tar.gz.part
 
 ssh.md
 *.gtkw
-# Transformer demo GTKWave state filters, written by demo/run_transformer_opt_sweep.sh
-system_verilog/demo/gtkw/tx_*.flt
+
+# Vivado waveform databases
+*.wdb
 
 # GTKWave translation filters
 *.flt
+
+# Waveform layouts and state names used by the demos
+!/demo/gtkw/*.gtkw
+!/demo/gtkw/*_state.flt
 
 # Submission memory initialization files are required deliverables.
 !/submission/**/*.hex
@@ -48,3 +51,22 @@ system_verilog/demo/gtkw/tx_*.flt
 !/submission/05_GPT_TinyStories/Miscellaneous/inputs/*.txt
 /submission/results/
 /testing/results/
+
+# LaTeX intermediates
+*.aux
+*.out
+*.nav
+*.snm
+*.toc
+*.vrb
+*.xdv
+texput.log
+/report/*.log
+/presentation/*.log
+
+# Local environments and private notes
+.venv/
+/local_notes/
+
+# Trained checkpoints behind the released weights
+!/checkpoints/*.pt

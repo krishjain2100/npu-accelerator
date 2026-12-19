@@ -1,0 +1,55 @@
+[*] mlp net demo: one image, layer by layer
+[sst_expanded] 0
+[sst_width] 1
+[signals_width] 330
+@200
+-Control
+@28
+tb_demo_mlp_net.reset
+tb_demo_mlp_net.start
+tb_demo_mlp_net.busy
+tb_demo_mlp_net.done
+^1 ../demo/gtkw/net_state.flt
+@2024
++{net state} tb_demo_mlp_net.net_state[2:0]
+@24
++{image} tb_demo_mlp_net.img
+@28
+tb_demo_mlp_net.in_group_we
+@200
+-Layer 0: FC1 784 -> 256 + ReLU
+@28
+tb_demo_mlp_net.l0_start
+[color] 2
+tb_demo_mlp_net.l0_busy
+tb_demo_mlp_net.l0_done
+@24
++{L0 neuron group} tb_demo_mlp_net.l0_neuron[15:0]
+@28
+tb_demo_mlp_net.l0_out_we
+@24
+tb_demo_mlp_net.l0_out_addr[15:0]
+@200
+-Layer 1: FC2 256 -> 128 + ReLU
+@28
+tb_demo_mlp_net.l1_start
+[color] 2
+tb_demo_mlp_net.l1_busy
+tb_demo_mlp_net.l1_done
+@24
++{L1 neuron group} tb_demo_mlp_net.l1_neuron[15:0]
+@28
+tb_demo_mlp_net.l1_out_we
+@24
+tb_demo_mlp_net.l1_out_addr[15:0]
+@200
+-Layer 2: FC3 128 -> 10 logits
+@28
+tb_demo_mlp_net.l2_start
+[color] 2
+tb_demo_mlp_net.l2_busy
+tb_demo_mlp_net.l2_done
+tb_demo_mlp_net.l2_out_we
+@24
+[color] 3
++{pred_class} tb_demo_mlp_net.pred_class[3:0]

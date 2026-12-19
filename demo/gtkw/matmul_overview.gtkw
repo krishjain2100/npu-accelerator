@@ -1,0 +1,46 @@
+[*] matmul demo: whole run (rows, output groups, result check)
+[sst_expanded] 0
+[sst_width] 1
+[signals_width] 330
+@200
+-Control
+@28
+tb_demo_matmul.reset
+tb_demo_matmul.start
+tb_demo_matmul.busy
+tb_demo_matmul.done
+^1 ../demo/gtkw/matmul_state.flt
+@2024
+tb_demo_matmul.fsm_state[1:0]
+@200
+-A rows (FC2 outputs of 4 test images)
+@24
+tb_demo_matmul.a_row[15:0]
++{column group} tb_demo_matmul.col_group[15:0]
+@200
+-C output groups
+@28
+[color] 3
+tb_demo_matmul.c_group_valid
+@24
+tb_demo_matmul.c_group_row[15:0]
+tb_demo_matmul.c_group_base_col[15:0]
+@28
+tb_demo_matmul.c_group_mask[3:0]
+@200
+-Checker: argmax(C + bias) vs true label
+@28
+[color] 4
+tb_demo_matmul.row_valid
+@24
+[color] 4
++{predicted class} tb_demo_matmul.row_pred[3:0]
+[color] 4
++{true label} tb_demo_matmul.row_label[3:0]
+@28
+[color] 4
++{prediction correct} tb_demo_matmul.row_ok
+@24
++{outputs checked} tb_demo_matmul.outputs
+[color] 1
++{mismatches} tb_demo_matmul.errors

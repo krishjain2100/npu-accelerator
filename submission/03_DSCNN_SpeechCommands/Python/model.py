@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-SHIFTS = [10, 6, 7, 6, 7, 6, 7, 6, 7]
+SHIFTS = [8, 5, 7, 6, 7, 5, 7, 6, 7]
 SAMPLES = ['Miscellaneous/clips/yes/022cd682_nohash_0.wav', 'Miscellaneous/clips/no/096456f9_nohash_0.wav', 'Miscellaneous/clips/on/022cd682_nohash_0.wav', 'Miscellaneous/clips/off/096456f9_nohash_0.wav']
 def integer_reference(x, weights):
     t = torch.from_numpy(x.astype(np.float32))[None, None]

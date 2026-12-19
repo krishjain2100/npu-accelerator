@@ -1,0 +1,88 @@
+{
+  "mlp": {
+    "dataset": "FashionMNIST test",
+    "total": 10000,
+    "fp32": {
+      "correct": 8969,
+      "accuracy": 0.8969
+    },
+    "int8": {
+      "correct": 8975,
+      "accuracy": 0.8975
+    },
+    "predictions_changed": 44
+  },
+  "lenet": {
+    "dataset": "MNIST test",
+    "total": 10000,
+    "fp32": {
+      "correct": 9877,
+      "accuracy": 0.9877
+    },
+    "int8": {
+      "correct": 9879,
+      "accuracy": 0.9879
+    },
+    "predictions_changed": 4
+  },
+  "audio": {
+    "dataset": "Speech Commands V1 test, 12 classes",
+    "total": 3209,
+    "fp32": {
+      "correct": 2931,
+      "accuracy": 0.9134
+    },
+    "int8": {
+      "correct": 2923,
+      "accuracy": 0.9109
+    },
+    "predictions_changed": 62,
+    "int8_breakdown": {
+      "keywords": {
+        "correct": 2315,
+        "total": 2567
+      },
+      "unknown_sampled": {
+        "correct": 288,
+        "total": 321
+      },
+      "unknown_all": {
+        "correct": 3803,
+        "total": 4268
+      },
+      "silence": {
+        "correct": 320,
+        "total": 321
+      }
+    }
+  },
+  "bert": {
+    "dataset": "SST-2 dev",
+    "total": 872,
+    "fp32": {
+      "correct": 663,
+      "accuracy": 0.7603
+    },
+    "int8": {
+      "correct": 671,
+      "accuracy": 0.7695
+    },
+    "predictions_changed": 20
+  },
+  "gpt": {
+    "dataset": "TinyStories validation text after the training subset",
+    "windows": 10000,
+    "positions": 320000,
+    "scored_positions": 276141,
+    "fp32": {
+      "perplexity": 14.713
+    },
+    "int8": {
+      "perplexity": 15.28
+    },
+    "next_token_agreement": {
+      "same": 240833,
+      "share": 0.8721
+    }
+  }
+}

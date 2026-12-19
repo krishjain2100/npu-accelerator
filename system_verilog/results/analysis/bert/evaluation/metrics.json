@@ -1,7 +1,0 @@
-{
-  "samples": 872,
-  "fp32_accuracy": 0.7786697247706422,
-  "int8_accuracy": 0.7855504587155964,
-  "accuracy_loss_percentage_points": 0.6880733944954129,
-  "prediction_disagreement_count": 16
-}

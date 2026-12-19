@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 `include "lenet_params.svh"
 module tb_lenet_stream #(
-    parameter ROOT = "/home/cs5240045/submission",
+    parameter ROOT = ".",
     parameter int P=8, K_PAR=8, C1_K_PAR=K_PAR, C2_K_PAR=K_PAR, C3_K_PAR=K_PAR,
     parameter ROM_DIR={ROOT, "/06_LeNet_PK_Sweep/HDL/mem/p8_k8_8_8"},
     parameter INPUT_FILE = P == 4 ? {ROOT, "/inputs/sweep/case_1_p4.hex"} : P == 8 ? {ROOT, "/inputs/sweep/case_1_p8.hex"} : {ROOT, "/inputs/sweep/case_1_p16.hex"},
@@ -32,6 +32,7 @@ module tb_lenet_stream #(
     integer min_gap=2147483647,max_gap=0, max_active=0, cross_overlap=0;
     bit checking=0;
     lenet #(.P(P),.K_PAR(K_PAR),.C1_K_PAR(C1_K_PAR),.C2_K_PAR(C2_K_PAR),.C3_K_PAR(C3_K_PAR),
+        .C1_SHIFT(6),.C2_SHIFT(9),.C3_SHIFT(9),.FC1_SHIFT(9),
         .IMAGE_SLOTS(IMAGE_SLOTS),.PACK_ACTIVATIONS(PACK_ACTIVATIONS),.MEMORY_OPT(MEMORY_OPT),.OUTPUT_BACKPRESSURE(1),
         .C1_W_FILE({ROM_DIR,"/tb_c1_weights.hex"}),.C1_B_FILE({ROM_DIR,"/tb_c1_bias.hex"}),
         .C2_W_FILE({ROM_DIR,"/tb_c2_weights.hex"}),.C2_B_FILE({ROM_DIR,"/tb_c2_bias.hex"}),

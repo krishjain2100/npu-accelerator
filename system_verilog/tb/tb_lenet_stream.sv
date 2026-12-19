@@ -5,7 +5,9 @@
 module tb_lenet_stream #(
     parameter int P=8, K_PAR=8, C1_K_PAR=K_PAR, C2_K_PAR=K_PAR, C3_K_PAR=K_PAR,
     parameter int IMAGE_SLOTS=2, MEMORY_OPT=2, IMAGES=12,
-    parameter bit PACK_ACTIVATIONS=1, STALLS=0, RESET_TEST=0
+    parameter bit PACK_ACTIVATIONS=1, STALLS=0, RESET_TEST=0,
+    // 0 for the random test vectors; run_lenet_stream.sh sets them for the trained weights
+    parameter int C1_SHIFT=0, C2_SHIFT=0, C3_SHIFT=0, FC1_SHIFT=0
 );
     localparam int IG=(1024+P-1)/P, IAW=(IG>1)?$clog2(IG):1;
     localparam int OG=(10+P-1)/P, OAW=(OG>1)?$clog2(OG):1;
@@ -67,6 +69,7 @@ module tb_lenet_stream #(
     end
     lenet #(.P(P),.K_PAR(K_PAR),.C1_K_PAR(C1_K_PAR),.C2_K_PAR(C2_K_PAR),.C3_K_PAR(C3_K_PAR),
         .IMAGE_SLOTS(IMAGE_SLOTS),.PACK_ACTIVATIONS(PACK_ACTIVATIONS),.MEMORY_OPT(MEMORY_OPT),.OUTPUT_BACKPRESSURE(1),
+        .C1_SHIFT(C1_SHIFT),.C2_SHIFT(C2_SHIFT),.C3_SHIFT(C3_SHIFT),.FC1_SHIFT(FC1_SHIFT),
         .C1_W_FILE("system_verilog/mem/lenet/tb_c1_weights.hex"),.C1_B_FILE("system_verilog/mem/lenet/tb_c1_bias.hex"),
         .C2_W_FILE("system_verilog/mem/lenet/tb_c2_weights.hex"),.C2_B_FILE("system_verilog/mem/lenet/tb_c2_bias.hex"),
         .C3_W_FILE("system_verilog/mem/lenet/tb_c3_weights.hex"),.C3_B_FILE("system_verilog/mem/lenet/tb_c3_bias.hex"),

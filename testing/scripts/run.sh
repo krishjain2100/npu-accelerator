@@ -34,7 +34,7 @@ run_one() {
  if [[ $i == 7 && -n ${MODEL:-} ]]; then label="$label/$MODEL"; fi
  local out="$artifact_root/$folder/$mode/$label"
  mkdir -p "$out"
- local flags=() arg
+ local flags=("-P$top.ROOT=\".\"") arg
  if [[ -n $input_file ]]; then flags+=("-P$top.INPUT_FILE=\"$input_file\""); fi
  if [[ $mode == correctness && -n ${REFERENCES:-} ]]; then flags+=("-P$top.REFERENCE_ROOT=\"$REFERENCES\""); fi
  for arg in "$@"; do flags+=("-P$top.$arg"); done
@@ -44,13 +44,16 @@ run_one() {
  if [[ $mode == demo ]]; then wave=(-fst "+wave=$out/wave.fst" "+vcd=$out/wave.fst"); fi
  if [[ -n ${VIEW:-} ]]; then wave+=("+view=$VIEW"); fi
  if [[ $i == 7 && -n ${MODEL:-} ]]; then wave+=("+MODEL=$MODEL"); fi
- if ! timeout "${SIM_TIMEOUT:-1800}" vvp -n -i "$out/simulation.vvp" "${wave[@]}" > "$out/simulation.log" 2>&1; then
+ local limit=()
+ if command -v timeout >/dev/null; then limit=(timeout "${SIM_TIMEOUT:-1800}"); fi  # absent on stock macOS
+ if ! ${limit[@]+"${limit[@]}"} vvp -n -i "$out/simulation.vvp" "${wave[@]}" > "$out/simulation.log" 2>&1; then
    cat "$out/simulation.log" >&2; return 1
  fi
- if ! grep -Fq 'HDL_OUTPUT_READY' "$out/simulation.log" || grep -Eq 'ERROR:|FATAL:|\[FAIL|^FAIL|WARNING:.*(readmem|hex digits)' "$out/simulation.log"; then
+ # Demo benches only drive waveforms; correctness benches must print their results.
+ if { [[ $mode == correctness ]] && ! grep -Fq 'HDL_OUTPUT_READY' "$out/simulation.log"; } || grep -Eq 'ERROR:|FATAL:|\[FAIL|^FAIL|WARNING:.*(readmem|hex digits)' "$out/simulation.log"; then
    cat "$out/simulation.log" >&2; return 1
  fi
- grep -E 'HDL_OUTPUT_READY|PASS|PASSED|^RESULT|^PIPELINE|^FIRST|LOGIT|logits:|Output Logits:|Logit Neg:|Logit Neg \(|Logit Pos \(|Full token sequence:|Generated Tokens:' "$out/simulation.log"
+ grep -E 'HDL_OUTPUT_READY|PASS|PASSED|^RESULT|^PIPELINE|^FIRST|LOGIT|logits:|Output Logits:|Logit Neg:|Logit Neg \(|Logit Pos \(|Full token sequence:|Generated Tokens:' "$out/simulation.log" || true
  echo "Artifacts: $out"
 }
 run_scenario() {

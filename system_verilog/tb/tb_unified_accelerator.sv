@@ -15,8 +15,8 @@ module tb_unified_accelerator;
     parameter int P = 8;
     parameter int TRANSFORMER_P = 16;
     parameter int AUDIO_K_PAR=16;
-    parameter int AUDIO_S0=10,AUDIO_S1=6,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
-                  AUDIO_S5=6,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
+    parameter int AUDIO_S0=8,AUDIO_S1=5,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
+                  AUDIO_S5=5,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
 
     logic clk = 0;
     logic reset = 1;
@@ -81,6 +81,7 @@ module tb_unified_accelerator;
         end
     end
 
+    logic [P*32-1:0] lenet_expected [0:(10+P-1)/P-1];
     localparam int MLP_ELEMENTS   = 784;
     localparam int LENET_ELEMENTS = 1024;
     localparam int AUDIO_ELEMENTS = 490;
@@ -199,7 +200,11 @@ module tb_unified_accelerator;
             $signed(class_logits[4]), $signed(class_logits[5]), $signed(class_logits[6]), $signed(class_logits[7]),
             $signed(class_logits[8]), $signed(class_logits[9]));
         if (img_file == "system_verilog/mem/lenet_unified/tb_lenet_input.hex") begin
-            if ($signed(class_logits[0]) !== 3584 || $signed(class_logits[3]) !== 3587) begin
+            automatic int bad = 0;
+            $readmemh("system_verilog/mem/lenet_unified/tb_lenet_expected_logits.hex", lenet_expected);
+            for (int c = 0; c < 10; c++)
+                if (class_logits[c] !== lenet_expected[c/P][(c%P)*32+:32]) bad++;
+            if (bad != 0 || pred_class !== 7) begin
                 $error("[FAIL] LeNet logits do not match expected golden values!");
                 errors++;
             end else begin

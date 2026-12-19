@@ -1,6 +1,6 @@
 # Local Python golden outputs for the demos
 
-Run these commands from the **Hardware-Project repository root**, the directory containing `submission/`. They compute reference outputs from the bundled HDL weights and input memories; no training, dataset download, or VM connection is needed.
+Run these commands from the **repository root**, the directory containing `submission/`. They compute reference outputs from the bundled HDL weights and input memories; no training, dataset download, or VM connection is needed.
 
 Use the existing `.venv/bin/python`. The reference scripts need NumPy; AudioCNN also needs PyTorch. If you use another environment with those dependencies installed, replace `.venv/bin/python` with its Python executable.
 
@@ -22,7 +22,7 @@ Use the existing `.venv/bin/python`. The reference scripts need NumPy; AudioCNN 
 # GPT / TinyStories: prompt plus generated token IDs, not a printed logit vector.
 .venv/bin/python submission/05_GPT_TinyStories/Python/inference.py --case 1
 
-# LeNet synthetic-input sweep: all five P/K configurations.
+# LeNet sweep: trained weights in all five P/K configurations.
 .venv/bin/python submission/06_LeNet_PK_Sweep/Python/inference.py --case 1 --config all
 ```
 
@@ -49,11 +49,11 @@ Use the same input case throughout a P/K comparison. These commands correspond t
 .venv/bin/python submission/06_LeNet_PK_Sweep/Python/inference.py --case 1 --config p8_k5_8_2
 ```
 
-The script selects the matching ROM folder and `case_<case>_p<P>.hex` input packing automatically. These are synthetic test inputs, not MNIST digits. Use the sweep reference for the sweep, even when P/K matches the trained LeNet demo: their weights and quantization settings differ.
+The script selects the matching ROM folder and `case_<case>_p<P>.hex` input packing automatically. The sweep uses the trained LeNet weights and the same MNIST digits as the trained LeNet demo, so every configuration gives the same logits.
 
 ## Unified accelerator
 
-The unified accelerator has one bundled input option per model, selected with `--model`, rather than three cases per model. Its LeNet weights/settings differ from the standalone trained LeNet demo.
+The unified accelerator has one bundled input option per model, selected with `--model`, rather than three cases per model. Its LeNet uses the standalone trained weights, packed for K=5/5/5.
 
 ```bash
 # All five models with their unified memories and inputs.

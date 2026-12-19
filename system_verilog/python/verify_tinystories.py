@@ -6,7 +6,7 @@ Inference and golden reference generator for TinyStories GPT Decoder.
 Given an input prompt string:
   1. Tokenizes the prompt using vocab.json.
   2. Runs bit-exact integer forward emulation of the hardware architecture.
-  3. Writes prompt_tokens.mem and expected_tokens.mem to mem/gpt/.
+  3. Writes prompt_tokens.mem, expected_tokens.mem and expected_logits.mem to mem/gpt/.
   4. Decodes and displays the predicted English continuation.
 """
 

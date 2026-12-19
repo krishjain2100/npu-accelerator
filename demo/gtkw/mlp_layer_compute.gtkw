@@ -1,0 +1,47 @@
+[*] mlp layer demo: input load and MAC (first cycles of image 0)
+[sst_expanded] 0
+[sst_width] 1
+[signals_width] 330
+@200
+-Control
+@28
+tb_demo_mlp_layer.clk
+tb_demo_mlp_layer.reset
+tb_demo_mlp_layer.start
+tb_demo_mlp_layer.busy
+@200
+-Input load (h1 lanes 0-3 of 16)
+@28
+tb_demo_mlp_layer.in_group_we
+@24
+tb_demo_mlp_layer.in_group_addr[3:0]
+@424
++{h1 lane 0} tb_demo_mlp_layer.lane[0].in[7:0]
++{h1 lane 1} tb_demo_mlp_layer.lane[1].in[7:0]
++{h1 lane 2} tb_demo_mlp_layer.lane[2].in[7:0]
++{h1 lane 3} tb_demo_mlp_layer.lane[3].in[7:0]
+@200
+-Matmul engine (k = input index)
+^1 ../demo/gtkw/matmul_state.flt
+@2024
++{matmul state} tb_demo_mlp_layer.mm_state[1:0]
+@24
++{k step} tb_demo_mlp_layer.k_step[15:0]
++{neuron group base} tb_demo_mlp_layer.neuron_base[15:0]
+@28
+tb_demo_mlp_layer.mac_en
+tb_demo_mlp_layer.mac_first
+@424
++{x = h1[k]} tb_demo_mlp_layer.mac_x[7:0]
++{W2 lane 0} tb_demo_mlp_layer.lane[0].w[7:0]
++{W2 lane 1} tb_demo_mlp_layer.lane[1].w[7:0]
++{W2 lane 2} tb_demo_mlp_layer.lane[2].w[7:0]
++{W2 lane 3} tb_demo_mlp_layer.lane[3].w[7:0]
+[color] 2
++{acc lane 0} tb_demo_mlp_layer.lane[0].acc[31:0]
+[color] 2
++{acc lane 1} tb_demo_mlp_layer.lane[1].acc[31:0]
+[color] 2
++{acc lane 2} tb_demo_mlp_layer.lane[2].acc[31:0]
+[color] 2
++{acc lane 3} tb_demo_mlp_layer.lane[3].acc[31:0]

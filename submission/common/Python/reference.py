@@ -29,18 +29,17 @@ def infer(name, case=0, input_file=None, unified=False, config='p8_k8_8_8'):
     """Return logits (one row per input), or the GPT prompt plus generated IDs."""
     folder = ROOT / FOLDERS[name]
     sub = 'p8_k5_8_3' if name == 'lenet' else 'p8' if name == 'audio' else 'p16'
-    p, factors, shifts = 8, (5, 8, 3), (0, 2, 4, 3)
+    p, factors = 8, (5, 8, 3)
     if name == 'sweep':
         parts = config.split('_')
         p = int(parts[0][1:])
         factors = (int(parts[1][1:]), int(parts[2]), int(parts[3]))
-        shifts = (0, 0, 0, 0)
         sub = config
     mem = folder / 'HDL/mem' / sub
     if unified and name in ('mlp', 'lenet', 'audio'):
         sub = {'mlp': 'mlp_p8', 'lenet': 'lenet_p8_k5', 'audio': 'audio_p8'}[name]
         mem = ROOT / FOLDERS['unified'] / 'HDL/mem' / sub
-        factors, shifts = (5, 5, 5), (0, 0, 0, 0)
+        factors = (5, 5, 5)
     if input_file:
         path = Path(input_file)
     elif unified:
@@ -62,7 +61,7 @@ def infer(name, case=0, input_file=None, unified=False, config='p8_k8_8_8'):
         lenet_model.ROM, lenet_model.P = mem, p
         lenet_model.FACTORS = dict(zip(('c1', 'c2', 'c3'), factors))
         inputs = read(path, p).reshape(-1, 32, 32, 1)
-        return np.asarray([lenet_model.forward(x, shifts)[-1] for x in inputs])
+        return np.asarray([lenet_model.forward(x)[-1] for x in inputs])
     if name == 'audio':
         import torch
         torch.set_num_threads(1)

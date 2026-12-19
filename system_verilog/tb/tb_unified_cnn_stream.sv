@@ -2,8 +2,8 @@
 // Exercises the public wrapper handshake, including slot reuse and held results.
 module tb_unified_cnn_stream;
     parameter int P=8,AUDIO_K_PAR=16,LENET_IMAGE_SLOTS=2,AUDIO_IMAGE_SLOTS=3;
-    parameter int AUDIO_S0=10,AUDIO_S1=6,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
-                  AUDIO_S5=6,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
+    parameter int AUDIO_S0=8,AUDIO_S1=5,AUDIO_S2=7,AUDIO_S3=6,AUDIO_S4=7,
+                  AUDIO_S5=5,AUDIO_S6=7,AUDIO_S7=6,AUDIO_S8=7;
     localparam int LR=1024/P, AR=(490+P-1)/P;
     logic clk=0,reset=1,start=0,in_we=0,result_ready=0;
     logic [2:0] model_sel=0;

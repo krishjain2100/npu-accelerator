@@ -1,0 +1,46 @@
+[*] matmul demo: A/B fetch and the P-lane MAC array
+[sst_expanded] 0
+[sst_width] 1
+[signals_width] 330
+@200
+-Control
+@28
+tb_demo_matmul.clk
+tb_demo_matmul.start
+tb_demo_matmul.busy
+^1 ../demo/gtkw/matmul_state.flt
+@2024
+tb_demo_matmul.fsm_state[1:0]
+@200
+-A operand (FC2 activations)
+@24
+tb_demo_matmul.a_row[15:0]
++{column group} tb_demo_matmul.col_group[15:0]
++{k step} tb_demo_matmul.k_step[15:0]
+tb_demo_matmul.a_addr[8:0]
+@424
++{A value} tb_demo_matmul.a_value[7:0]
+@200
+-B operand (trained FC3 weights, 4 lanes)
+@24
+tb_demo_matmul.b_addr[8:0]
+@424
++{W lane 0} tb_demo_matmul.lane[0].w[7:0]
++{W lane 1} tb_demo_matmul.lane[1].w[7:0]
++{W lane 2} tb_demo_matmul.lane[2].w[7:0]
++{W lane 3} tb_demo_matmul.lane[3].w[7:0]
+@200
+-MAC array (acc += x * w)
+@28
+tb_demo_matmul.mac_en
+tb_demo_matmul.mac_first
+@424
++{x (broadcast)} tb_demo_matmul.mac_x[7:0]
+[color] 2
++{acc lane 0} tb_demo_matmul.lane[0].acc[31:0]
+[color] 2
++{acc lane 1} tb_demo_matmul.lane[1].acc[31:0]
+[color] 2
++{acc lane 2} tb_demo_matmul.lane[2].acc[31:0]
+[color] 2
++{acc lane 3} tb_demo_matmul.lane[3].acc[31:0]

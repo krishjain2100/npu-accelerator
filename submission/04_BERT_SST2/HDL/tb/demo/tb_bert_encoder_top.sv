@@ -2,7 +2,7 @@
 `include "bert_params.svh"
 
 module tb_bert_encoder_top #(
-    parameter ROOT = "/home/cs5240045/submission",
+    parameter ROOT = ".",
     parameter MEM_DIR              = {ROOT, "/04_BERT_SST2/HDL/mem/p16"},
     parameter INPUT_FILE = {ROOT, "/inputs/bert/case_1.hex"},
 

@@ -2,7 +2,7 @@
 `include "lenet_params.svh"
 
 module tb_demo_lenet;
-    parameter ROOT = "/home/cs5240045/submission";
+    parameter ROOT = ".";
     parameter ROM = {ROOT, "/02_LeNet_MNIST/HDL/mem/p8_k5_8_3"};
     parameter INPUT_FILE = {ROOT, "/inputs/lenet/case_1.hex"};
 
@@ -30,7 +30,7 @@ module tb_demo_lenet;
     logic [P-1:0] out_group_mask, pred_group_lane;
 
     lenet #(.P(P), .IMAGE_SLOTS(IMAGE_SLOTS), .K_PAR(5), .C1_K_PAR(5), .C2_K_PAR(8), .C3_K_PAR(3),
-        .C1_SHIFT(0), .C2_SHIFT(2), .C3_SHIFT(4), .FC1_SHIFT(3), .OUTPUT_BACKPRESSURE(1),
+        .C1_SHIFT(6), .C2_SHIFT(9), .C3_SHIFT(9), .FC1_SHIFT(9), .OUTPUT_BACKPRESSURE(1),
         .C1_W_FILE({ROM, "/tb_c1_weights.hex"}), .C1_B_FILE({ROM, "/tb_c1_bias.hex"}),
         .C2_W_FILE({ROM, "/tb_c2_weights.hex"}), .C2_B_FILE({ROM, "/tb_c2_bias.hex"}),
         .C3_W_FILE({ROM, "/tb_c3_weights.hex"}), .C3_B_FILE({ROM, "/tb_c3_bias.hex"}),

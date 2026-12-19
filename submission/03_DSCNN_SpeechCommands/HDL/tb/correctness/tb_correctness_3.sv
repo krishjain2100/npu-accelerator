@@ -1,8 +1,15 @@
 `timescale 1ns/1ps
 module tb_correctness_3 #(
-    parameter ROOT = "/home/cs5240045/submission",
+    // Vivado: set ROOT to the absolute path of the submission folder.
+    parameter ROOT = ".",
+    // Optional external reference package; empty means print outputs for local comparison.
+    parameter REFERENCE_ROOT = "",
+    parameter REFERENCE_DIR = {REFERENCE_ROOT, "/03_DSCNN_SpeechCommands/HDL/mem/p8"},
     parameter ROM_DIR = {ROOT, "/03_DSCNN_SpeechCommands/HDL/mem/p8"},
+    // Keep ONE INPUT_FILE line active. Compare the printed outputs with local Python.
     parameter INPUT_FILE = {ROOT, "/inputs/audio/case_1.hex"},
+    // parameter INPUT_FILE = {ROOT, "/inputs/audio/case_2.hex"},
+    // parameter INPUT_FILE = {ROOT, "/inputs/audio/case_3.hex"},
 
     parameter int P = 8,
     parameter int K_PAR = 16,
@@ -10,12 +17,21 @@ module tb_correctness_3 #(
     parameter int IMAGES = 4,
     parameter int STALL = 1,
     parameter int RESET_MID = 1,
-    parameter int S0=10, S1=6, S2=7, S3=6, S4=7, S5=6, S6=7, S7=6, S8=7
+    parameter int S0=8, S1=5, S2=7, S3=6, S4=7, S5=5, S6=7, S7=6, S8=7
 );
+    localparam bit CHECK_REFERENCE = REFERENCE_ROOT != "";
+    localparam int INPUT_CASE =
+        INPUT_FILE == ({ROOT, "/inputs/audio/case_1.hex"}) ? 1 :
+        INPUT_FILE == ({ROOT, "/inputs/audio/case_2.hex"}) ? 2 :
+        INPUT_FILE == ({ROOT, "/inputs/audio/case_3.hex"}) ? 3 :
+        0; // custom/default file uses the supplied reference directory
+
     localparam int INPUT_GROUPS = (490+P-1)/P;
     localparam int INPUT_AW = (INPUT_GROUPS>1) ? $clog2(INPUT_GROUPS) : 1;
     localparam int OUTPUT_GROUPS = (12+P-1)/P;
     localparam int OUTPUT_AW = (OUTPUT_GROUPS>1) ? $clog2(OUTPUT_GROUPS) : 1;
+    localparam int FEATURE_GROUPS = (64+P-1)/P;
+    localparam int FEATURE_ROWS = 125*FEATURE_GROUPS;
 
     logic clk=0, reset=1, start=0, in_group_we=0, result_ready=0;
     logic [INPUT_AW-1:0] in_group_addr=0;
@@ -27,27 +43,42 @@ module tb_correctness_3 #(
     logic busy, done, input_ready, result_valid;
     logic [31:0] result_id;
     logic [P*8-1:0] inputs [0:IMAGES*INPUT_GROUPS-1];
+    logic [P*32-1:0] expected [0:IMAGES*OUTPUT_GROUPS-1];
+    logic [P*8-1:0] expected_feature [0:IMAGES*FEATURE_ROWS-1];
+    logic [P*8-1:0] expected_gap [0:IMAGES*FEATURE_GROUPS-1];
     integer ticks=0, received=0, overlap_cycles=0;
     integer last_result_tick=0;
     integer submit_tick [0:IMAGES-1];
 
-    function automatic string class_name(input integer c);
-        case (c)
-            0: return "yes";
-            1: return "no";
-            2: return "up";
-            3: return "down";
-            4: return "left";
-            5: return "right";
-            6: return "on";
-            7: return "off";
-            8: return "stop";
-            9: return "go";
-            10: return "unknown";
-            default: return "silence";
-        endcase
-    endfunction
+    // These are DUT outputs only; the Python reference stays out of the dump
+    wire signed [31:0] rtl_logit_0 = dut.logits[0];
+    wire signed [31:0] rtl_logit_1 = dut.logits[1];
+    wire signed [31:0] rtl_logit_2 = dut.logits[2];
+    wire signed [31:0] rtl_logit_3 = dut.logits[3];
+    wire signed [31:0] rtl_logit_4 = dut.logits[4];
+    wire signed [31:0] rtl_logit_5 = dut.logits[5];
+    wire signed [31:0] rtl_logit_6 = dut.logits[6];
+    wire signed [31:0] rtl_logit_7 = dut.logits[7];
+    wire signed [31:0] rtl_logit_8 = dut.logits[8];
+    wire signed [31:0] rtl_logit_9 = dut.logits[9];
+    wire signed [31:0] rtl_logit_10 = dut.logits[10];
+    wire signed [31:0] rtl_logit_11 = dut.logits[11];
 
+    // Dump only the signals used in the demo
+    initial begin : demo_wave
+        reg [1023:0] wave_file;
+        if ($value$plusargs("wave=%s", wave_file)) begin
+            $dumpfile(wave_file);
+            $dumpvars(0, clk, reset, start, input_ready, busy,
+                      result_valid, result_ready, result_id, pred_class,
+                      out_group_addr, out_group_data, out_group_mask,
+                      ticks, received, overlap_cycles,
+                      rtl_logit_0, rtl_logit_1, rtl_logit_2, rtl_logit_3,
+                      rtl_logit_4, rtl_logit_5, rtl_logit_6, rtl_logit_7,
+                      rtl_logit_8, rtl_logit_9, rtl_logit_10, rtl_logit_11,
+                      dut.stage_done, dut.stage[0], dut.stage[1], dut.stage[2]);
+        end
+    end
     always #5 clk = ~clk;
     audioCNN #(
         .P(P), .K_PAR(K_PAR), .IMAGE_SLOTS(IMAGE_SLOTS), .OUTPUT_BACKPRESSURE(1),
@@ -120,12 +151,29 @@ module tb_correctness_3 #(
                 $fatal(1, "stalled output changed");
         end
 
+        for (integer pix=0; pix<125; pix++)
+            for (integer ch=0; ch<64; ch++) begin
+                if (CHECK_REFERENCE && (dut.fmap_a[pix*FEATURE_GROUPS+ch/P][(ch%P)*8+:8] !==
+                    expected_feature[id*FEATURE_ROWS+pix*FEATURE_GROUPS+ch/P][(ch%P)*8+:8]))
+                    $fatal(1, "final feature mismatch sample=%0d pixel=%0d channel=%0d",id,pix,ch);
+            end
+        for (integer ch=0; ch<64; ch++)
+            if (CHECK_REFERENCE && (dut.gap[ch] !== expected_gap[id*FEATURE_GROUPS+ch/P][(ch%P)*8+:8]))
+                $fatal(1, "GAP mismatch sample=%0d channel=%0d",id,ch);
+
         best_class = -1;
         best_value = 0;
         for (integer g=0; g<OUTPUT_GROUPS; g++) begin
             out_group_addr = OUTPUT_AW'(g);
             #1;
             for (integer lane=0; lane<P; lane++) if (g*P+lane<12) begin
+                if (CHECK_REFERENCE && (!out_group_mask[lane] ||
+                    out_group_data[lane] !== expected[id*OUTPUT_GROUPS+g][lane*32+:32]))
+                    $fatal(1, "logit mismatch sample=%0d class=%0d got=%0d expected=%0d",
+                           id,g*P+lane,$signed(out_group_data[lane]),
+                           $signed(expected[id*OUTPUT_GROUPS+g][lane*32+:32]));
+                $display("LOGIT sample=%0d class=%0d value=%0d",
+                         id,g*P+lane,$signed(out_group_data[lane]));
                 if (best_class<0 || $signed(out_group_data[lane])>best_value) begin
                     best_class = g*P+lane;
                     best_value = $signed(out_group_data[lane]);
@@ -134,6 +182,9 @@ module tb_correctness_3 #(
         end
         if (pred_class!==best_class)
             $fatal(1, "argmax mismatch got=%0d expected=%0d",pred_class,best_class);
+        $display("RESULT sample=%0d class=%0d latency=%0d interval=%0d",
+                 id,best_class,completed_tick-submit_tick[id],
+                 id==0 ? 0 : completed_tick-last_result_tick);
         last_result_tick = completed_tick;
         @(negedge clk);
         result_ready = 1;
@@ -144,6 +195,10 @@ module tb_correctness_3 #(
 
     initial begin
         $readmemh(INPUT_FILE, inputs);
+        if (CHECK_REFERENCE) $readmemh({REFERENCE_DIR,"/audio_expected.hex"}, expected);
+        if (CHECK_REFERENCE) $readmemh({REFERENCE_DIR,"/audio_final_feature.hex"}, expected_feature);
+        if (CHECK_REFERENCE) $readmemh({REFERENCE_DIR,"/audio_gap.hex"}, expected_gap);
+
 
         repeat (4) @(negedge clk);
         reset = 0;
@@ -168,6 +223,9 @@ module tb_correctness_3 #(
             $fatal(1, "stream did not drain");
         if (IMAGES>1 && overlap_cycles==0)
             $fatal(1, "independent audio stages did not overlap");
+        $display("PIPELINE overlap_cycles=%0d",overlap_cycles);
+        if (CHECK_REFERENCE) $display("PASS audio stream samples=%0d stalls=%0d reset=%0d",IMAGES,STALL,RESET_MID);
+        $display("HDL_OUTPUT_READY: compare printed logits/tokens with local Python");
         $finish;
     end
 endmodule

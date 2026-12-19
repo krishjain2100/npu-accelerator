@@ -19,8 +19,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SOURCE = SCRIPT_DIR if (SCRIPT_DIR / 'common/Python/memory.py').is_file() else SCRIPT_DIR.parent / 'submission'
 REPO = SOURCE.parent
 PROTECTED_ROOT = REPO if (REPO / '.git').exists() else SOURCE
-HAS_HISTORICAL_BERT = ((REPO / 'system_verilog/demo/rtl_before').is_dir()
-                       and (REPO / 'system_verilog/demo/tb/tb_demo_bert_before.sv').is_file())
+HAS_HISTORICAL_BERT = ((REPO / 'demo/rtl_before').is_dir()
+                       and (REPO / 'demo/tb/tb_demo_bert_before.sv').is_file())
 FOLDERS = ['01_MLP_FashionMNIST', '02_LeNet_MNIST', '03_DSCNN_SpeechCommands',
            '04_BERT_SST2', '05_GPT_TinyStories', '06_LeNet_PK_Sweep', '07_Unified_Accelerator']
 MODELS = ['mlp', 'lenet', 'audio', 'bert', 'gpt', 'sweep']
@@ -134,11 +134,11 @@ def mlp(mem, x, unified):
     return model.forward(x, weights, biases, model.QUANT)
 
 
-def lenet(mem, x, p=8, factors=(5, 8, 3), shifts=(0, 2, 4, 3)):
+def lenet(mem, x, p=8, factors=(5, 8, 3)):
     lenet_model.ROM = mem
     lenet_model.P = p
     lenet_model.FACTORS = dict(zip(('c1', 'c2', 'c3'), factors))
-    return lenet_model.forward(x, shifts)
+    return lenet_model.forward(x)
 
 
 def prepare(args, root):
@@ -161,8 +161,7 @@ def prepare(args, root):
                     write(mem / f'net_{name}.hex', np.tile(value, (4, 1)), bits=bits)
         else:
             mem = unified / 'lenet_p8_k5' if args.unified else folder / 'HDL/mem/p8_k5_8_3'
-            outputs = lenet(mem, x, factors=(5, 5, 5) if args.unified else (5, 8, 3),
-                            shifts=(0, 0, 0, 0) if args.unified else (0, 2, 4, 3))
+            outputs = lenet(mem, x, factors=(5, 5, 5) if args.unified else (5, 8, 3))
             logits = outputs[-1]
             pred = int(np.argmax(logits))
             if args.unified:
@@ -272,17 +271,20 @@ def prepare(args, root):
             write(mem / 'prompt_tokens.mem', tokens + [0] * 26, bits=16)
             w = matrix(mem / 'w_lm.mem', 64, 512, 16)[0]
             b = read(mem / 'b_lm.mem', bits=32)
+            logits = []
             while len(tokens) < 11:
                 x = layers(embed(tokens + [0] * (32 - len(tokens)), q, model), q, model)
-                tokens.append(int(np.argmax(np.asarray(x[len(tokens) - 1]) @ w + b)))
+                logits.append(np.asarray(x[len(tokens) - 1]) @ w + b)
+                tokens.append(int(np.argmax(logits[-1])))
             write(mem / 'expected_tokens.mem', tokens + [0] * 21, bits=16)
+            write(mem / 'expected_logits.mem', np.stack(logits), bits=32)
             print('Reference prompt + five new tokens:', tokens)
     else:
         for p, a, b, c in [(4, 8, 8, 8), (8, 8, 8, 8), (16, 8, 8, 8), (8, 5, 8, 3), (8, 5, 8, 2)]:
             mem = folder / f'HDL/mem/p{p}_k{a}_{b}_{c}'
             source = SOURCE / f'inputs/sweep/case_{args.case}_p{p}.hex'
             batch = read(source, p).reshape(4, 32, 32, 1)
-            outputs = [lenet(mem, x, p, (a, b, c), (0, 0, 0, 0)) for x in batch]
+            outputs = [lenet(mem, x, p, (a, b, c)) for x in batch]
             write(mem / 'tb_stream_input.hex', batch.reshape(4, -1), p)
             for stage, name, channels in [(0, 'pool1', 6), (1, 'pool2', 16)]:
                 groups = (channels + p - 1) // p
@@ -297,9 +299,6 @@ def prepare(args, root):
             s = path.read_text()
             if args.model == 'mlp':
                 s = s.replace('pred_class !== 9', f'pred_class !== {pred}').replace('Expected class 9,', f'Expected class {pred},')
-            if args.model == 'lenet':
-                s = s.replace('$signed(class_logits[0]) !== 3584 || $signed(class_logits[3]) !== 3587',
-                              f'pred_class !== {pred}')
             s = s.replace(' || gen_token_ids[6] !== 9 || gen_token_ids[7] !== 40 || gen_token_ids[8] !== 53', '')
             path.write_text(s)
 
@@ -390,10 +389,10 @@ def main():
     if args.variant == 'bert-before':
         # The historical top has different hierarchy/state codes: use its own bench,
         # adding the same independent CLS/logit assertions as the current bench.
-        shutil.copytree(REPO / 'system_verilog/demo/rtl_before', root / 'historical_bert')
-        tb = (REPO / 'system_verilog/demo/tb/tb_demo_bert_before.sv').read_text()
+        shutil.copytree(REPO / 'demo/rtl_before', root / 'historical_bert')
+        tb = (REPO / 'demo/tb/tb_demo_bert_before.sv').read_text()
         tb = tb.replace('module tb_demo_bert_before #(\n',
-                        'module tb_demo_bert_before #(\n    parameter REFERENCE_ROOT = "",\n')
+                        'module tb_demo_bert_before #(\n    parameter ROOT = ".",\n    parameter REFERENCE_ROOT = "",\n')
         tb = tb.replace('= `BERT_MEM_DIR', '= "04_BERT_SST2/HDL/mem/p16"')
         checks = '''begin
             logic signed [7:0] golden_cls [0:D_MODEL-1];
@@ -417,8 +416,8 @@ def main():
     runner.write_text(s)
     number = 7 if args.unified else MODELS.index(args.model) + 1
     (root / 'run_custom.sh').write_text('#!/usr/bin/env bash\nset -euo pipefail\ncd "$(dirname "$0")"\n'
-                                      f'REFERENCES="$PWD" bash run.sh "${{1:-correctness}}" {number}\n')
-    print(f'Prepared {root}\nRun: bash {root}/run_custom.sh\nOptional waveform: bash {root}/run_custom.sh demo')
+                                      f'{f"MODEL={args.model} " if args.unified else ""}REFERENCES="$PWD" bash run.sh "${{1:-correctness}}" {number}\n')
+    print(f'Prepared {root}\nRun: bash {root}/run_custom.sh')
 
 
 if __name__ == '__main__':

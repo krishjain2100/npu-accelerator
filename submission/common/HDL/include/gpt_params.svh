@@ -18,7 +18,9 @@
 `define GPT_D_FF              256    // Feed-forward expansion: 4 * d_model
 `define GPT_NUM_LAYERS        2      // Logical decoder layers (folded onto 1 physical core)
 `define GPT_PROMPT_LEN        6      // Default prompt length (tokens 0..5)
+`ifndef GPT_MAX_GEN                  // verify_tinystories.sh sets its own length
 `define GPT_MAX_GEN           11     // Default max total tokens (6 prompt + 5 generated)
+`endif
 
 // ─── 2. Hardware SIMD & Memory Organization ─────────────────────────────────
 `define GPT_P                 16     // SIMD lane parallelism width (16 parallel MACs)
@@ -85,5 +87,6 @@
 `define GPT_B_LM_FILE              "b_lm.mem"
 `define GPT_PROMPT_TOKENS_FILE     "prompt_tokens.mem"
 `define GPT_EXPECTED_TOKENS_FILE   "expected_tokens.mem"
+`define GPT_EXPECTED_LOGITS_FILE   "expected_logits.mem"
 
 `endif // GPT_PARAMS_SVH

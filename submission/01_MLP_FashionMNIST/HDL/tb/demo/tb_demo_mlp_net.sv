@@ -2,7 +2,7 @@
 `include "mlp_params.svh"
 
 module tb_demo_mlp_net;
-    parameter ROOT = "/home/cs5240045/submission";
+    parameter ROOT = ".";
     parameter INPUT_DIR = {ROOT, "/01_MLP_FashionMNIST/HDL/mem/p16"};
     parameter INPUT_FILE = {ROOT, "/inputs/mlp/case_1.hex"};
 

@@ -31,34 +31,35 @@
 
 {\centering
 {\Large\bfseries NPU: one INT8 FPGA accelerator for five neural networks}\\[2pt]
-COL861 project report \quad|\quad Arjav Jain (2024CS10254), Harit Mangal (2024CS50497), Krish Jain (2024CS50045)\par}
+COL861 project report \quad|\quad Arjav Jain, Harit Mangal, Krish Jain\par}
 \vspace{4pt}
 
-We built one hand-written SystemVerilog accelerator, \texttt{unified\_accelerator\_top}, that runs five INT8 networks (dense, two kinds of convolution, encoder and decoder attention).
-Every engine is checked against an integer Python model of the same network. Classifier accuracy is compared with FP32; GPT correctness is verified by bit-exact comparison of RTL logits with the integer reference.
-Synthesis uses Vivado 2022.1 on \texttt{xcu250-figd2104-2L-e} (Alveo U250) with a 10\,ns clock.
+We built one SystemVerilog accelerator, \texttt{unified\_accelerator\_top}, that runs five INT8 networks (dense, two kinds of convolution, encoder and decoder attention).
+Every engine is checked against an integer Python model of the same network. Each INT8 model is scored against its FP32 original on the same data.
+Synthesis uses Vivado 2022.1 with a 10\,ns clock on the Alveo U250 (\texttt{xcu250-figd2104-2L-e}).
 
 \textbf{Decisions vs optimisations.} A decision \dec{} fixes how the hardware is built before there is anything to measure: number format, dataflow, interface, which work to skip. An optimisation \opt{} starts from a working, bit-exact design, targets a bottleneck we measured, and is re-verified and compared with that earlier version under the same part, clock and inputs. Paper-derived techniques are cited where used.
 
 \section{Models and datasets}
 \begin{table}[h]\centering\small
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lllrrr@{}}
 \toprule
-Model & Dataset (task) & Shape & FP32 & INT8 & Changed preds.\\
+Model & Dataset (task) & Shape & FP32 & INT8 & Changed\\
 \midrule
-MLP & FashionMNIST (10 clothing classes) & 784$\to$256$\to$128$\to$10, 235k weights & 89.66\% & 89.57\% & 48 / 10,000\\
-LeNet-5 & MNIST (10 digits) & 3 conv 5$\times$5, 2 max-pool, 2 FC & 98.88\% & 98.87\% & 11 / 10,000\\
-DS-CNN-S \cite{hello} & Speech Commands V1 (12 labels) & 49$\times$10 MFCC, conv + 4 DW/PW blocks & 91.74\%$^\dagger$ & 91.27\% & 117 / 3,209\\
+MLP & FashionMNIST (10 clothing classes) & 784$\to$256$\to$128$\to$10, 235k weights & 89.69\% & \textbf{89.75\%} & 44 / 10,000\\
+LeNet-5 & MNIST (10 digits) & 3 conv 5$\times$5, 2 max-pool, 2 FC & 98.77\% & \textbf{98.79\%} & 4 / 10,000\\
+DS-CNN-S \cite{hello} & Speech Commands V1 (12 labels) & 49$\times$10 MFCC, conv + 4 DW/PW blocks & 91.34\% & \textbf{91.09\%} & 62 / 3,209\\
 \addlinespace[2pt]
-BERT, 2 layers & SST-2 (binary sentiment) & \begin{tabular}[t]{@{}l@{}}$d$=64, 4 heads, FFN 256\\vocab 2,048, length 32 tokens\end{tabular} & 77.64\% & 77.29\% & 15 / 872\\
+BERT, 2 layers & SST-2 (binary sentiment) & \begin{tabular}[t]{@{}l@{}}$d$=64, 4 heads, FFN 256\\vocab 2,048, length 32 tokens\end{tabular} & 76.03\% & \textbf{76.95\%} & 20 / 872\\
 \addlinespace[2pt]
-GPT, 2 layers & TinyStories (next token) & \begin{tabular}[t]{@{}l@{}}$d$=64, 4 heads, FFN 256\\vocab 512, length 32 tokens\end{tabular} & \multicolumn{3}{c}{Logits match INT8 reference}\\
+GPT, 2 layers & TinyStories (next token) & \begin{tabular}[t]{@{}l@{}}$d$=64, 4 heads, FFN 256\\vocab 512, length 32 tokens\end{tabular} & PPL 14.71 & \textbf{PPL 15.28} & 12.8\% of words\\
 \bottomrule
 \end{tabular}
-\caption{Workloads and classifier FP32/INT8 accuracy. Changed predictions count differing classifier labels. $^\dagger$DS-CNN-S reference uses fake-quantised activations. All models were trained by us; preprocessing is done in Python.}
+\caption{Workloads and results on the full evaluation sets: accuracy for the classifiers, perplexity (PPL, lower is better) for GPT. We trained each model once in FP32, with a fixed seed, and converted it to INT8 afterwards; the hardware runs these INT8 weights. \emph{Changed} counts differing predictions. Preprocessing is done in Python.}
 \end{table}
 
-\textbf{GPT evaluation.} Exact next-token accuracy counts plausible alternative continuations as errors and alone does not measure generated-text quality. Broader language-model evaluation is outside this hardware project's scope, so we report bit-exact RTL logit agreement with the INT8 reference rather than GPT accuracy.
+\textbf{GPT evaluation.} We do not report next-token accuracy, which counts plausible continuations as errors. On held-out TinyStories text, INT8 raises perplexity from 14.71 to 15.28, and both versions rank the same word first at 87.2\% of 276,141 positions. Out-of-vocabulary targets are skipped.
 
 \section{Architecture overview}
 \begin{figure}[h]\centering
@@ -84,7 +85,7 @@ GPT, 2 layers & TinyStories (next token) & \begin{tabular}[t]{@{}l@{}}$d$=64, 4 
 
 \textbf{Unified top \dec.} The host picks a model with a 3-bit \texttt{model\_sel}, sends the input over one shared 64-bit bus and pulses \texttt{start}. LeNet and DS-CNN-S can take the next input before the previous result is out, so each result comes back with an ID and its cycle count; MLP, BERT and GPT handle one input at a time. Each engine keeps the lane count that suits it: $P$=16 for the transformers, $P$=8 plus layer-specific \texttt{K\_PAR} (Section~\ref{sec:lenet}) for the CNNs and MLP.
 
-\textbf{INT8 storage, INT32 arithmetic \dec.} We follow the integer-only inference scheme of Jacob et al.\ \cite{jacob}. Every stored tensor is INT8, products and biases accumulate in INT32, and \texttt{post\_proc} brings each layer back to INT8 with $y=\mathrm{clamp}\big((acc\cdot M + 2^{s-1})\gg s\big)$, where the integer $M$ and shift $s$ replace the layer's real rescale factor. It rounds, saturates, gives ReLU for free (clamp to 0..127) and runs over 16 lanes; the final layer keeps INT32 logits for the argmax. We simplify the paper in two ways: quantisation is symmetric (zero point 0), so its zero-point correction terms disappear, and scales come from post-training calibration, except DS-CNN-S, which trains with fake-quantised activations and folds batch norm into its weights. Table~1 shows a negligible accuracy change for 4$\times$ less memory than FP32, enough for every model to fit on chip.
+\textbf{INT8 storage, INT32 arithmetic \dec.} We follow the integer-only inference scheme of Jacob et al.\ \cite{jacob}. Every stored tensor is INT8, products and biases accumulate in INT32, and \texttt{post\_proc} brings each layer back to INT8 with $y=\mathrm{clamp}\big((acc\cdot M + 2^{s-1})\gg s\big)$, where the integer $M$ and shift $s$ replace the layer's real rescale factor. It rounds, saturates, gives ReLU for free (clamp to 0..127) and runs over 16 lanes; the final layer keeps INT32 logits for the argmax. We simplify the paper in two ways: quantisation is symmetric (zero point 0), so its zero-point correction terms disappear, and scales come from post-training calibration on training data. LeNet and DS-CNN-S use power-of-two scales, so $M$=1 and only the shift remains; DS-CNN-S also folds batch norm into its weights. Storage is 4$\times$ smaller than FP32, enough for every model to fit on chip. The cost is small (Table~1): all four classifiers stay within one point of FP32, and GPT perplexity rises 3.9\%.
 
 \textbf{One matmul engine for everything \dec.} Every layer, convolutions included, is $C = A\,B$. \texttt{matmul\_v2} is \emph{output-stationary}: each cycle one activation of $A$ is broadcast to $P$ lanes, one packed read gives the $P$ weights of a row of $B$, and each lane accumulates into its own INT32 register for all $K$ steps, so partial sums never go back to memory (Fig.~2).
 \begin{figure}[h]\centering
@@ -236,16 +237,16 @@ Measured effect: In paired runs on the final design (demo counters, which read t
 \begin{itemize}
 \item \dec{} \textbf{Subtract the max, look up the exponential.} Softmax is unchanged by subtracting the row maximum, and then every exponent is $e^{-d}$ with $d\ge 0$: values stay in $(0,1]$, nothing overflows, and $d$ is directly the address into a 256-entry ROM. A small restoring divider per lane gives the exact floor division the integer reference uses.
 \item \dec{} \textbf{Keep three fractional bits.} The $QK^\top$ dot product is shifted by 7 rather than 10, keeping 3 fractional bits of the logit; the leftover $\times\frac18$ is baked into the ROM. Rounding to whole logits would make each step a 2.7$\times$ jump in $e^x$; mean error against float softmax falls from 0.97 to 0.30 of an INT8 step.
-\item \opt{} \textbf{Divider sized to real ranges.} Since $e\le 127$ and the row sum is at most 4,064, the 48$\div$32-bit dividers became 23$\div$13-bit: LUT per softmax 29.2k $\to$ 14.8k ($-$49\%), no extra cycles. This is the first of three softmax revisions; with the max tree and multi-cycle divider (item 3 below), each softmax ends at 6.9k LUTs.
+\item \opt{} \textbf{Divider sized to real ranges.} Since $e\le 127$ and the row sum is at most 4,064, the 48$\div$32-bit dividers became 23$\div$13-bit: LUT per softmax 29.2k $\to$ 14.8k ($-$49\%), no extra cycles. This is the first of three softmax revisions; with the max tree and multi-cycle divider (item 3 below), each BERT softmax ends at 4.5k LUTs.
 \end{itemize}
 
 \textbf{Transformer-level optimisations.} Beyond the LayerNorm and softmax changes above, we grouped the work into four categories (all included in Table~3). Each targets a different primary cost: hardware usage, execution cycles, clock period or memory usage. Their effects can overlap. All comparisons use $P$=16. Results below compare individual revisions with their predecessors; their gains should not be added together.
 \begin{enumerate}[label=\arabic*.,leftmargin=1.4em]
-\item \textbf{Share hardware when jobs do not overlap \opt.} \emph{Target: hardware usage (LUTs, FFs and DSPs).} The embedding and transformer layers make five sequential LayerNorm calls. We replace three physical LayerNorm units with one shared unit, selecting the inputs and parameters for each call. \emph{Results:} LUTs fell by 28\% for BERT and 29\% for GPT, FFs by about 16\%, and DSPs by 128 in each model. Cycle counts were unchanged.
+\item \textbf{Share hardware when jobs do not overlap \opt.} \emph{Target: hardware usage (LUTs, FFs and DSPs).} The embedding and transformer layers make five sequential LayerNorm calls. We replace three physical LayerNorm units with one shared unit, selecting the inputs and parameters for each call. \emph{Results:} LUTs fell by 28\% for BERT and 29\% for GPT, FFs by 17\% and 16\%, and DSPs by 128 in each model. Cycle counts were unchanged.
 
 \item \textbf{Parallelize the dominant computation \opt.} \emph{Target: fewer execution cycles.} Profiling identified the FFN as the main cycle bottleneck. We reuse the \texttt{K\_PAR} reduction parallelism from LeNet (Section~\ref{sec:lenet}): setting \texttt{K\_PAR}=2 processes two reduction terms per lane per cycle, using a packed activation read and both weight-BRAM ports. \emph{Results:} The FFN originally accounted for 69\% of BERT cycles and 57\% of GPT cycles. Total cycles fell by 34.5\% and 28.2\%, respectively, for about 1.5\% more LUTs and no additional BRAM or DSPs.
 
-\item \textbf{Shorten the critical path \opt.} \emph{Target: higher clock frequency.} Softmax originally used a serial comparison chain to find the largest of 32 scores and completed division in one cycle. We replace these with a balanced comparison tree and an iterative divider that spreads the work over eight cycles. BERT's classifier originally summed 64 weighted inputs per class through an adder chain in one cycle; we replace it with a registered, two-stage adder tree. GPT's output head originally combined bias addition and a serial argmax scan in one cycle; we replace this with a registered bias-add stage followed by a registered comparison tree. \emph{Results:} BERT's classifier tree raised estimated Fmax from 43.7 to 62.3\,MHz, adding only one cycle per inference and preserving identical logits. The softmax max tree raised GPT's estimated clock from 29 to 62\,MHz. The final divider performs three steps per cycle over eight cycles, reaching an estimated 194\,MHz at seven extra cycles per row; softmax LUTs fell further, from 12.4k in the max-tree version to 6.9k. The output-head revision reduced GPT LUTs from 227k to 128k.
+\item \textbf{Shorten the critical path \opt.} \emph{Target: higher clock frequency.} Softmax originally used a serial comparison chain to find the largest of 32 scores and completed division in one cycle. We replace these with a balanced comparison tree and an iterative divider that spreads the work over eight cycles. BERT's classifier originally summed 64 weighted inputs per class through an adder chain in one cycle; we replace it with a registered, two-stage adder tree. GPT's output head originally combined bias addition and a serial argmax scan in one cycle; we replace this with a registered bias-add stage followed by a registered comparison tree. \emph{Results:} BERT's classifier tree raised estimated Fmax from 43.7 to 62.3\,MHz, adding only one cycle per inference and preserving identical logits. The softmax max tree raised GPT's estimated clock from 29 to 62\,MHz. The final divider performs three steps per cycle over eight cycles, reaching an estimated 194\,MHz at seven extra cycles per row; BERT's LUTs per softmax fell further, from 12.4k in the max-tree version to 4.5k. The output-head revision reduced GPT LUTs from 227k to 128k.
 
 \item \textbf{Remove intermediate storage and copying \opt.} \emph{Target: BRAM usage and memory transfers.} Attention scores pass directly from the matmul engine to softmax. Keys are written in transposed form, and one packed activation RAM replaces per-head copies.~\emph{Results:} Direct score delivery removed four score RAMs, saving 18 BRAM tiles per model and 603 BERT cycles. Direct transposed-key writes saved another 8 BRAM tiles per model; packed activation storage saved 6.
 
@@ -288,7 +289,7 @@ GPT (5 tokens) & 100 & P=16, KV cache & 44,887 & 0.45 ms & 5,519 cycles / token\
 \caption{Bit-exact Icarus simulation against the INT8 reference. LeNet/audio: standalone, three slots, no output stalls; others: unified wrapper. $^*$100\,MHz is assumed; audio misses timing (about 0.60\,ms at its post-synthesis estimated 84\,MHz).}
 \end{table}
 
-\textbf{Verification flow.} Python exports INT8 weights and test vectors; per-module testbenches (e.g.\ matmul, LayerNorm, softmax) and full-model testbenches compare every logit against an integer reference that mirrors the RTL; LayerNorm and softmax each passed 80/80 unit checks. Classifier references are checked against FP32 on their evaluation sets. Full-top GPT RTL simulation matches all 131,072 checked reference logits across 256 token positions in eight 32-token input windows. The demo compares PyTorch outputs with the behavioural simulation for randomly chosen inputs.
+\textbf{Verification flow.} Python exports INT8 weights and test vectors; module and full-model testbenches compare the outputs with an integer reference that mirrors the RTL; LayerNorm and softmax each passed 80/80 unit checks. Full-top GPT RTL simulation matches all 7,680 reference logits behind the 15 tokens generated from three prompts. The demo compares PyTorch outputs with the behavioural simulation for randomly chosen inputs.
 
 \section{Resource estimation}\label{sec:resources}
 The unified top with the final LeNet has not been re-synthesised or re-simulated as a whole; the totals, timing and capacity below are projections from per-module runs, not placed-and-routed results.

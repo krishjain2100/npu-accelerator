@@ -2,10 +2,9 @@
 % Main talk: 33 frames / about 21 minutes.
 \documentclass[aspectratio=169,10pt]{beamer}
 \usepackage{fontspec}
-\IfFileExists{local_fonts.tex}{\input{local_fonts.tex}}{%
-  \setmainfont{DejaVu Serif}
-  \setsansfont{DejaVu Serif}
-  \setmonofont{DejaVu Sans Mono}}
+\setmainfont{DejaVu Serif}
+\setsansfont{DejaVu Serif}
+\setmonofont{DejaVu Sans Mono}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage{booktabs,array,tabularx}
@@ -50,19 +49,6 @@
  cnnnode/.style={draw=Rule,fill=Mist,rounded corners=2pt,align=center,
  inner sep=3pt,font=\fontsize{7.6}{9.2}\selectfont},
  cnnflow/.style={draw=Teal,line width=.55pt,-{Stealth[length=1.2mm,width=.9mm]}}}
-\ifdefined\withnotes
-  \setbeameroption{show notes}
-  \setbeamercolor{note page}{fg=Ink,bg=Paper}
-  \setbeamertemplate{note page}{%
-    \vspace{6mm}\noindent%
-    \begin{minipage}[t]{.96\linewidth}
-      \eyebrow{Speaker notes / draft 4}\vspace{3mm}
-      \insertnote
-    \end{minipage}}
-\else
-  \setbeameroption{hide notes}
-\fi
-\input{notes.tex}
 \hypersetup{pdftitle={NPU Hardware Accelerator},pdfauthor={Arjav Jain, Harit Mangal, Krish Jain},pdfsubject={COL861: Hardware for AI}}
 
 
@@ -85,14 +71,13 @@
 {\color{Rule}\hrule}
 \vspace{7mm}
 {\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{0pt}
-\begin{tabular}{@{}L{55mm}L{45mm}@{}}
-\eyebrow{Name} & \eyebrow{Entry No.}\\[-1mm]
-\large Arjav Jain & \large 2024CS10254\\
-\large Harit Mangal & \large 2024CS50497\\
-\large Krish Jain & \large 2024CS50045\\
+\begin{tabular}{@{}L{55mm}@{}}
+\eyebrow{Name}\\[-1mm]
+\large Arjav Jain\\
+\large Harit Mangal\\
+\large Krish Jain\\
 \end{tabular}\par}
 \vfill
-\speakernote{01}
 \end{frame}
 
 % 02 — 00:15–00:35
@@ -110,8 +95,7 @@ MLP & FashionMNIST & Clothing classification\\
 \leavevmode\uncover<3->{Small BERT} & \leavevmode\uncover<3->{SST-2} & \leavevmode\uncover<3->{Sentiment classification}\\
 \leavevmode\uncover<3->{Small GPT} & \leavevmode\uncover<3->{TinyStories} & \leavevmode\uncover<3->{Next-token prediction}\\\bottomrule
 \end{tabularx}\par
-\vfill\begin{uncoverenv}<3->\smallnote{Hand-written SystemVerilog\quad /\quad INT8 inference\quad /\quad FPGA design}\end{uncoverenv}
-\speakernote{02}
+\vfill\begin{uncoverenv}<3->\smallnote{SystemVerilog\quad /\quad INT8 inference\quad /\quad FPGA design}\end{uncoverenv}
 \end{frame}
 
 \renewcommand{\phase}{INT8 / MATMUL / MLP}
@@ -162,7 +146,6 @@ $y=\operatorname{clamp}\big((\mathit{acc}\cdot M+2^{s-1})\gg s,\;-128,\;127\big)
 \textbf{16 lanes, pipelined.} 16 values per cycle: keeps up with the matmul.\par
 \end{uncoverenv}
 \end{columns}
-\speakernote{03}
 \end{frame}
 
 % 04 — 01:35–02:05
@@ -176,11 +159,17 @@ $y=\operatorname{clamp}\big((\mathit{acc}\cdot M+2^{s-1})\gg s,\;-128,\;127\big)
 \begin{tabularx}{\linewidth}{@{}Xrrr@{}}
 \toprule
 \textbf{Model} & \textbf{FP32} & \textbf{INT8} & \textbf{Changed}\\\midrule
-LeNet & 98.88\% & \textcolor{Teal}{98.87\%} & 11 / 10k\\
-MLP & 89.66\% & \textcolor{Teal}{89.57\%} & 48 / 10k\\
-BERT & 77.64\% & \textcolor{Teal}{77.29\%} & 15 / 872\\\bottomrule
+LeNet & 98.77\% & \textcolor{Teal}{98.79\%} & 4 / 10k\\
+MLP & 89.69\% & \textcolor{Teal}{89.75\%} & 44 / 10k\\
+BERT & 76.03\% & \textcolor{Teal}{76.95\%} & 20 / 872\\\bottomrule
 \end{tabularx}\par}
-\vspace{4mm}
+\vspace{1mm}
+{\fontsize{6.6}{8.2}\selectfont\textcolor{Muted}{Trained in FP32, then converted to INT8.}\par}
+\vspace{2mm}
+\eyebrow{GPT / held-out text}
+\vspace{.5mm}
+{\fontsize{7}{9}\selectfont Perplexity 14.71 FP32, \textcolor{Teal}{\textbf{15.28}} INT8; same top word at 87.2\% of positions.\par}
+\vspace{3mm}
 \eyebrow{Reading each figure}
 \vspace{.5mm}
 {\color{FigBlue}\rule{1.8mm}{1.8mm}}\ \textbf{FP32:} true vs predicted\par
@@ -196,7 +185,6 @@ BERT & 77.64\% & \textcolor{Teal}{77.29\%} & 15 / 872\\\bottomrule
 \includegraphics[height=20mm]{assets/int8_bert_confusion.png}\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{04}
 \end{frame}
 
 % 05 — 02:05–02:55
@@ -246,7 +234,6 @@ DSPs grow linearly with P. Speedup flattens after 16: layers with 6--10 outputs 
 {\color{Teal}\bfseries 16 $\to$ 32 lanes: 4.8\% fewer cycles for 2$\times$ the DSPs. We chose P = 16.\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{05}
 \end{frame}
 
 % 06 — 02:55–03:25
@@ -275,12 +262,12 @@ DSPs grow linearly with P. Speedup flattens after 16: layers with 6--10 outputs 
 \vspace{.5mm}
 Classifies a 28$\times$28 clothing image into 10 classes. 3 dense layers, \textbf{235k parameters}; INT8 weights and activations, INT32 accumulators.\par
 \vspace{2mm}
-\eyebrow{10,000 test images}
+\eyebrow{Accuracy / 10,000 test images}
 {\fontsize{7.8}{9.6}\selectfont\renewcommand{\arraystretch}{1.1}
 \begin{tabularx}{\linewidth}{@{}Xrr@{}}
 \toprule
-\textbf{FP32} & \textbf{INT8} & \textbf{Change}\\\midrule
-89.66\% & \textcolor{Teal}{\textbf{89.57\%}} & $-0.09$ points\\\bottomrule
+\textbf{FP32} & \textbf{INT8} & \textbf{Changed}\\\midrule
+89.69\% & \textcolor{Teal}{\textbf{89.75\%}} & 44 images\\\bottomrule
 \end{tabularx}\par}
 \vspace{1mm}
 The hardware matches the INT8 model bit for bit.\par
@@ -297,7 +284,6 @@ The hardware matches the INT8 model bit for bit.\par
 \textbf{Streaming argmax.} Class ready as the last logit is written.\par
 \end{uncoverenv}
 \end{columns}
-\speakernote{06}
 \end{frame}
 
 % 07 — 03:25–03:50
@@ -344,7 +330,6 @@ FC3 (10 of 16 lanes) & 1,280 & 128 & 1\%\\\bottomrule
 \end{tabularx}\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{07}
 \end{frame}
 
 % 08 — 03:50–04:00
@@ -359,7 +344,6 @@ FC3 (10 of 16 lanes) & 1,280 & 128 & 1\%\\\bottomrule
 {\fontsize{10}{13}\selectfont Model → Pipeline and memory optimizations → Results\par}
 \vfill
 
-\speakernote{08}
 \end{frame}
 
 \renewcommand{\phase}{LENET / MATMUL AND EIGHT DESIGN DECISIONS}
@@ -388,17 +372,18 @@ FC3 (10 of 16 lanes) & 1,280 & 128 & 1\%\\\bottomrule
 \node[font=\scriptsize,text=Muted] at (5.7,-.35) {5$\times$5 convolutions\qquad 2$\times$2 max pooling\qquad ReLU after convs and FC1};
 \end{tikzpicture}\par
 \begin{uncoverenv}<2->
-\vspace{5mm}\centering
-\eyebrow{Paired software quantization / 10,000 test digits}
+\vspace{1mm}\centering
+\eyebrow{Trained in FP32, then converted to INT8 / 10,000 test digits}
 \vspace{1mm}
 {\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{10pt}
 \begin{tabular}{@{}ccc@{}}
 \toprule
-\textbf{FP32 accuracy} & \textbf{INT8 accuracy} & \textbf{Change}\\\midrule
-98.88\% & \textcolor{Teal}{98.87\%} & −0.01 percentage points\\\bottomrule
+\textbf{FP32} & \textbf{INT8} & \textbf{Predictions changed}\\\midrule
+98.77\% & \textcolor{Teal}{98.79\%} & 4 of 10,000\\\bottomrule
 \end{tabular}\par}
+\vspace{1.5mm}
+{\fontsize{8}{10}\selectfont The hardware runs the INT8 model.\par}
 \end{uncoverenv}
-\speakernote{09}
 \end{frame}
 
 
@@ -445,7 +430,6 @@ FC3 (10 of 16 lanes) & 1,280 & 128 & 1\%\\\bottomrule
 \end{tikzpicture}\par}
 \source{Stage 2 is a schedule-derived data-ready service estimate; hidden work is approximate.}
 \end{uncoverenv}
-\speakernote{10}
 \end{frame}
 
 % 11 — 05:40–06:15
@@ -494,7 +478,6 @@ FC3 (10 of 16 lanes) & 1,280 & 128 & 1\%\\\bottomrule
 \end{uncoverenv}
 \end{columns}
 \source{LeNet benchmark, Priority 3. Horizontal advance consumes one new raster pixel; row wrap requires extra shifts.}
-\speakernote{11}
 \end{frame}
 
 % 12 — 06:15–06:55
@@ -544,7 +527,6 @@ Result interval: \textbf{4,176 cycles throughout}. Later Conv3 narrowing + third
 \vspace{2mm}
 {\centering\includegraphics[width=.94\linewidth]{assets/lenet_shallow_memory_message.png}\par}
 \end{uncoverenv}
-\speakernote{12}
 \end{frame}
 
 % 13 — 06:55–08:10
@@ -604,7 +586,6 @@ Conv3 & 1 $\times$ 400 & 400 $\times$ 120 & 1 $\times$ 120\\\bottomrule
 \end{tikzpicture}\par}
 \source{Logical im2col view of LeNet convolutions; matmul_v2 originally used K_PAR=1.}
 \end{uncoverenv}
-\speakernote{13}
 \end{frame}
 
 % 14 — 08:10–08:35
@@ -651,7 +632,6 @@ Conv3 & 1 $\times$ 400 & 400 $\times$ 120 & 1 $\times$ 120\\\bottomrule
 \vspace{3mm}
 \uncover<2->{\textbf{Same output-group schedule.} Fewer MAC lanes and narrower weight / bias words.\par}
 \end{minipage}
-\speakernote{14}
 \end{frame}
 
 % 15 — 08:35–09:05
@@ -705,7 +685,6 @@ Whole-chip comparison for the matched revisions.
 Equal result spacing in the tested fixture; no sparse synthesis comparison.
 \end{uncoverenv}
 \end{columns}
-\speakernote{15}
 \end{frame}
 
 % 16 — 09:05–09:40
@@ -743,7 +722,6 @@ Equal result spacing in the tested fixture; no sparse synthesis comparison.
   \node[anchor=north,align=center,font=\fontsize{7.6}{9.2}\selectfont,text=Ink] at (\x,-.02) {\label};
 }
 \end{tikzpicture}\par
-\speakernote{16}
 \end{frame}
 
 
@@ -798,13 +776,13 @@ Compact keyword spotting: separate spatial filtering from channel mixing.
 \toprule
 \textbf{Model evaluation} & \textbf{Accuracy}\\
 \midrule
-Fake-quantized reference & 91.74\%\\
-INT8 export & \textcolor{Teal}{\textbf{91.27\%}}\\
+FP32 & 91.34\%\\
+INT8 & \textcolor{Teal}{\textbf{91.09\%}}\\
+Predictions changed & 62\\
 \bottomrule
 \end{tabularx}\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{17}
 \end{frame}
 
 
@@ -868,7 +846,6 @@ Depthwise 3×3 + pointwise 1×1 & $9\times64+64\times64$ & \textcolor{Teal}{\tex
 \vspace{2mm}
 {\centering\textcolor{Teal}{\textbf{7.89× fewer weights}}\par}
 \end{uncoverenv}
-\speakernote{18}
 \end{frame}
 
 
@@ -914,7 +891,6 @@ Independent banks preserve overlap between pipeline stages.
 \bottomrule
 \end{tabularx}\par}
 \end{uncoverenv}
-\speakernote{19}
 \end{frame}
 
 % 20 — 11:20–11:30
@@ -929,7 +905,6 @@ Independent banks preserve overlap between pipeline stages.
 {\fontsize{10}{13}\selectfont How each works in integers → Bottlenecks → Optimizations\par}
 \vfill
 
-\speakernote{20}
 \end{frame}
 
 \renewcommand{\phase}{LAYERNORM AND SOFTMAX / TRANSFORMER BUILDING BLOCKS}
@@ -968,7 +943,6 @@ One shared unit & BERT had 3 LayerNorm copies, never active together; keep one &
 \smallnote{At the start, the three LayerNorm copies used 79\% of BERT's DSPs (1,728 of 2,176). Now one shared copy uses about 130 of BERT's 512 DSPs ($\approx$25\%).}
 \end{uncoverenv}
 \end{columns}
-\speakernote{21}
 \end{frame}
 
 % 22 — 12:20–12:50
@@ -1015,7 +989,6 @@ exp: a 256-entry ROM per lane. Divide: an exact long-division divider per lane, 
 \end{tikzpicture}\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{22}
 \end{frame}
 
 % 23 — 12:50–13:40
@@ -1070,10 +1043,9 @@ GPT clock & 62 MHz & \textcolor{Teal}{\textbf{194 MHz}}\\
 Extra cycles / row & -- & \textcolor{Amber}{+7}\\\bottomrule
 \end{tabularx}\par}
 \vspace{1mm}
-{\color{Teal}\bfseries All steps: LUT 29.2k $\to$ <7k, bit-exact.\par}
+{\color{Teal}\bfseries BERT LUTs: 29.2k $\to$ 4.5k, bit-exact.\par}
 \end{uncoverenv}
 \end{columns}
-\speakernote{23}
 \end{frame}
 
 \renewcommand{\phase}{TRANSFORMERS / REUSE AND TIMING}
@@ -1089,7 +1061,6 @@ Extra cycles / row & -- & \textcolor{Amber}{+7}\\\bottomrule
 \vspace{8mm}
 {\fontsize{10}{13}\selectfont Architecture → Baseline bottlenecks and optimizations → Results\par}
 \vfill
-\speakernote{24}
 \end{frame}
 
 % 25 — 13:50–14:55
@@ -1151,7 +1122,6 @@ Output logits & CLS $\to$ 2 & 512 vocab scores\\\bottomrule
 \end{tikzpicture}
 \end{uncoverenv}
 \end{columns}
-\speakernote{25}
 \end{frame}
 
 
@@ -1211,7 +1181,6 @@ Matched cycles: unchanged in both models.
 \vspace{1mm}
 {\centering\includegraphics[width=.63\linewidth]{assets/bert_layernorm_report_excerpt.png}\par}
 {\centering\smallnote{Before sharing: three LayerNorm units.}\par}
-\speakernote{26}
 \end{frame}
 
 % 27 — 15:45–16:30
@@ -1265,7 +1234,6 @@ GPT & 72,527 & 52,087 & \textcolor{Teal}{−28.2\%}\\\bottomrule
 \vspace{3mm}
 \smallnote{The same products enter the same accumulator. Bias, requantization and checked outputs stay unchanged.}
 \end{uncoverenv}
-\speakernote{27}
 \end{frame}
 
 % 28 — 16:30–17:15
@@ -1312,7 +1280,6 @@ FFs & 43,468 & \textcolor{Amber}{46,354 (+6.6\%)}\\\bottomrule
 \vspace{3mm}
 \smallnote{Measured four-cycle comparison; the integer division result stays exact.}
 \end{uncoverenv}
-\speakernote{28}
 \end{frame}
 
 % 29 — 17:15–18:00
@@ -1363,7 +1330,6 @@ GPT & 135.5 & 117.5 & 140\\\bottomrule
 \end{columns}
 \vspace{2mm}
 \smallnote{Separate matched revisions; their gains are not additive.}
-\speakernote{29}
 \end{frame}
 
 % 30 — 18:00–18:55
@@ -1429,7 +1395,6 @@ GPT & \textbf{All 32 padded rows each step} & 529,795 → 44,885 & \textcolor{Te
 \vspace{2mm}
 {\fontsize{7.6}{9.5}\selectfont Checked outputs match in both pairs. GPT demo: 6 prompt + 5 generated tokens.\par}
 \end{uncoverenv}
-\speakernote{30}
 \end{frame}
 
 % 31 — 18:55–19:50
@@ -1471,7 +1436,6 @@ Positive hold slack and zero routing errors in both runs.\par
 \vfill
 \smallnote{P16 · XCU250 · Vivado 2022.1 · 10 ns target. *Excludes integration overhead; not board-tested.}
 \end{uncoverenv}
-\speakernote{31}
 \end{frame}
 \renewcommand{\phase}{UNIFIED ACCELERATOR}
 % 32 — 19:50–20:20
@@ -1521,7 +1485,6 @@ All five bit-exact with the Python INT8 reference.\par
 \card{.30\linewidth}{CNN streaming}{Next input enters while one computes; in-order IDs. LeNet: one result per \textbf{6,112} cycles.}\hfill
 \card{.30\linewidth}{Layer reuse}{One block per transformer for all layers; GPT KV cache: \textbf{5,519} cycles / token.}\par}
 \end{uncoverenv}
-\speakernote{32}
 \end{frame}
 
 % 33 — 20:20–20:35
@@ -1531,10 +1494,9 @@ All five bit-exact with the Python INT8 reference.\par
 \begin{tabularx}{\linewidth}{@{}L{48mm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Member} & \textbf{Work}\\\midrule
-\textbf{Arjav Jain}\par{\small\color{Muted}2024CS10254} & Matmul, MLP (and optimizations), INT8 hardware\par LayerNorm, Softmax, Unified top\\
-\textbf{Harit Mangal}\par{\small\color{Muted}2024CS50497} & LeNet and AudioCNN: complete RTL implementation, architectural and performance optimizations, verification, and benchmarking\\
-\textbf{Krish Jain}\par{\small\color{Muted}2024CS50045} & Transformer RTL implementation, optimization, verification, and performance evaluation\\\bottomrule
+\textbf{Arjav Jain} & Matmul, MLP (and optimizations), INT8 hardware\par LayerNorm, Softmax, Unified top\\
+\textbf{Harit Mangal} & LeNet and AudioCNN: complete RTL implementation, architectural and performance optimizations, verification, and benchmarking\\
+\textbf{Krish Jain} & Transformer RTL implementation, optimization, verification, and performance evaluation\\\bottomrule
 \end{tabularx}\par}
-\speakernote{33}
 \end{frame}
 \end{document}

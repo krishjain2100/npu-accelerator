@@ -1,8 +1,0 @@
-FST info: dumpfile waves/bert_before/trace.fst opened for output.
-RESULT tokens 101 6 259 1137 2005 118 39 90 1012 102 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-RESULT cls_vec 28 1 9 7 -2 -14 18 -15 4 34 -15 -23 13 2 -8 -7 -12 4 -3 -3 18 18 -8 -2 4 24 -12 -10 2 14 1 14 -4 -13 1 1 12 4 8 -4 -35 0 70 4 -1 -17 -2 -30 3 -3 -13 -2 6 16 -8 -1 -11 2 4 -5 -1 9 -6 -12
-RESULT logit_neg -27989
-RESULT logit_pos 17260
-RESULT prediction 1
-RESULT cycles 97846
-tb/tb_demo_bert_before.sv:122: $finish called at 978565000 (1ps)

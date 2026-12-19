@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Train/export the published DS-CNN-S topology on Speech Commands V1.
+"""Train the published DS-CNN-S topology on Speech Commands V1 in plain FP32.
 
 The architecture, 10-MFCC input, and 12-class task follow Hello Edge Table 7.
-FFT/DCT details, INT8 calibration, and the silence sampling implementation are
-local reproducibility choices; report measured accuracy from metrics.json.
+FFT/DCT details and the silence sampling are local reproducibility choices. The input is
+the same INT8 MFCCs the hardware receives; nothing inside the network is rounded or clipped.
+The best epoch is chosen on the validation split. quantize_cnn.py converts the checkpoint to
+INT8 and testing/score_accuracy.py scores both versions on the test split.
 """
 import argparse
 import hashlib
@@ -24,11 +26,6 @@ from preprocess_audio import preprocess, mfcc_from_samples, quantize_mfcc, SR
 LABELS = ['yes', 'no', 'up', 'down', 'left', 'right', 'on', 'off', 'stop', 'go', 'unknown', 'silence']
 
 
-def _ste_int8(x):
-    rounded = torch.round(x)
-    return (x + (rounded - x).detach()).clamp(0, 127)
-
-
 class DSCNNS(nn.Module):
     def __init__(self):
         super().__init__()
@@ -44,7 +41,7 @@ class DSCNNS(nn.Module):
         # TensorFlow SAME for 49x10, 10x4 kernel, stride 2: 25x5 output.
         x = F.pad(x, (1, 1, 4, 5))
         for conv, norm in zip(self.convs, self.norms):
-            x = _ste_int8(norm(conv(x)) * 4)
+            x = F.relu(norm(conv(x)))
         return self.classifier(x.mean((2, 3)))
 
 
@@ -67,14 +64,15 @@ def _manifest(dataset):
         label = LABELS.index(folder.name) if folder.name in LABELS[:10] else 10
         for wav in sorted(folder.glob('*.wav')):
             rel = wav.relative_to(dataset)
-            rows[_split_name(rel, val, test)].append((str(wav), label))
+            rows[_split_name(rel, val, test)].append((str(wav), label, rel.as_posix()))
     for split_rows in rows:
         known = [r for r in split_rows if r[1] != 10]
         unknown = [r for r in split_rows if r[1] == 10]
-        unknown.sort(key=lambda r: hashlib.sha256(r[0].encode()).digest())
+        # Hash the path inside the dataset, so every machine samples the same clips.
+        unknown.sort(key=lambda r: hashlib.sha256(r[2].encode()).digest())
         # Match the paper's 10% unknown and 10% silence class balance.
         n = round(len(known) / 8)
-        split_rows[:] = known + unknown[:n] + [(None, 11)] * n
+        split_rows[:] = known + unknown[:n] + [(None, 11, None)] * n
     return rows
 
 
@@ -95,7 +93,7 @@ def load_data(dataset, cache):
     x, y, split = [], [], []
     for i, group in enumerate(rows):
         rng = np.random.default_rng(2026 + i)
-        for wav, label in group:
+        for wav, label, _ in group:
             if wav:
                 feature = preprocess(wav)
             elif background:
@@ -115,33 +113,6 @@ def load_data(dataset, cache):
     return np.asarray(x), np.asarray(y), np.asarray(split)
 
 
-def export(model, outdir):
-    model.eval()
-    arrays = {}
-    stats = {}
-    shifts = []
-    for i, (conv, bn) in enumerate(zip(model.convs, model.norms)):
-        scale = (bn.weight.detach() / torch.sqrt(bn.running_var + bn.eps)) * 4
-        effective = conv.weight.detach() * scale[:, None, None, None]
-        peak = float(effective.abs().max())
-        shift = min(15, max(0, int(np.floor(np.log2(127 / max(peak, 1e-12))))))
-        shifts.append(shift)
-        folded = effective * (1 << shift)
-        folded_bias = ((conv.bias.detach() - bn.running_mean) *
-                       bn.weight.detach() / torch.sqrt(bn.running_var + bn.eps) + bn.bias.detach()) * 4 * (1 << shift)
-        w = torch.round(folded).clamp(-128, 127).to(torch.int8).numpy()
-        b = torch.round(folded_bias).to(torch.int32).numpy()
-        arrays[f'w{i}'] = w
-        arrays[f'b{i}'] = b
-        stats[f'layer{i}'] = {'weights': int(w.size), 'shift': shift,
-                             'clipped': int((np.abs(folded.numpy()) > 127).sum())}
-    arrays['wf'] = torch.round(model.classifier.weight.detach() * 64).clamp(-128, 127).to(torch.int8).numpy()
-    arrays['bf'] = torch.round(model.classifier.bias.detach() * 64).to(torch.int32).numpy()
-    arrays['shifts'] = np.asarray(shifts, np.int32)
-    np.savez(outdir / 'weights.npz', **arrays)
-    return stats
-
-
 def evaluate(model, x, y, batch_size, device):
     model.eval()
     correct = 0
@@ -152,37 +123,13 @@ def evaluate(model, x, y, batch_size, device):
     return correct / len(y)
 
 
-def evaluate_integer(weights_path, x, y, batch_size=32):
-    """Accuracy of the exported integer network, the one consumed by RTL."""
-    with np.load(weights_path) as z:
-        weights = {key: z[key] for key in z.files}
-    correct = 0
-    with torch.no_grad():
-        for base in range(0, len(y), batch_size):
-            t = torch.from_numpy(x[base:base + batch_size].astype(np.float32)).unsqueeze(1)
-            for i in range(9):
-                if i == 0:
-                    t = F.pad(t, (1, 1, 4, 5))
-                w = torch.from_numpy(weights[f'w{i}'].astype(np.float32))
-                b = torch.from_numpy(weights[f'b{i}'].astype(np.float32))
-                t = F.conv2d(t, w, b, stride=2 if i == 0 else 1,
-                             padding=1 if i % 2 else 0, groups=64 if i % 2 else 1)
-                shift = int(weights['shifts'][i])
-                t = torch.floor((t + (1 << (shift - 1)) if shift else t) / (1 << shift)).clamp(0, 127)
-            gap = torch.floor((t.sum((2, 3)) + 62) / 125)
-            w = torch.from_numpy(weights['wf'].astype(np.float32))
-            b = torch.from_numpy(weights['bf'].astype(np.float32))
-            predicted = F.linear(gap, w, b).argmax(1).numpy()
-            correct += int((predicted == y[base:base + batch_size]).sum())
-    return correct / len(y)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--dataset', type=Path, default=ROOT / 'preProcess/speech_commands_v0.01')
     ap.add_argument('--epochs', type=int, default=25)
     ap.add_argument('--batch-size', type=int, default=128)
     ap.add_argument('--seed', type=int, default=2026)
+    ap.add_argument('--device', default='cpu', help='cpu gives repeatable weights')
     ap.add_argument('--outdir', type=Path, default=ROOT / 'mem/audio/dscnn_s')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
@@ -190,7 +137,7 @@ def main():
     torch.set_num_threads(4)
     args.outdir.mkdir(parents=True, exist_ok=True)
     x, y, split = load_data(args.dataset, args.outdir / 'features.npz')
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    device = torch.device(args.device)
     model = DSCNNS().to(device)
     train_x = torch.from_numpy(x[split == 0])
     train_y = torch.from_numpy(y[split == 0]).long()
@@ -216,16 +163,11 @@ def main():
             best = va
             torch.save(model.state_dict(), args.outdir / 'checkpoint.pt')
         (args.outdir / 'history.json').write_text(json.dumps(history, indent=2) + '\n')
-    model.load_state_dict(torch.load(args.outdir / 'checkpoint.pt', weights_only=True, map_location=device))
-    test_acc = evaluate(model, x[split == 2], y[split == 2], args.batch_size, device)
-    stats = export(model.cpu(), args.outdir)
-    int_acc = evaluate_integer(args.outdir / 'weights.npz', x[split == 2], y[split == 2])
-    metrics = {'dataset': 'Speech Commands V1', 'task': LABELS, 'model': 'DS-CNN-S',
-               'validation_accuracy': best, 'fake_quant_test_accuracy': test_acc,
-               'exported_int8_test_accuracy': int_acc,
+    metrics = {'dataset': 'Speech Commands V1', 'task': LABELS, 'model': 'DS-CNN-S, FP32',
+               'best_epoch': max(history, key=lambda h: h['validation_accuracy'])['epoch'],
+               'validation_accuracy': best,
                'split_counts': [int((split == i).sum()) for i in range(3)],
-               'epochs': args.epochs, 'seed': args.seed, 'export': stats,
-               'note': 'Exported INT8 evaluation is software inference with the same integer contract as RTL.'}
+               'epochs': args.epochs, 'seed': args.seed}
     (args.outdir / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
     print(json.dumps(metrics, indent=2))
 

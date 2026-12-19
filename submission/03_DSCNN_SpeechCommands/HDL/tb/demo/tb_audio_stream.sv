@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 module tb_audio_stream #(
-    parameter ROOT = "/home/cs5240045/submission",
+    parameter ROOT = ".",
     parameter ROM_DIR = {ROOT, "/03_DSCNN_SpeechCommands/HDL/mem/p8"},
     parameter INPUT_FILE = {ROOT, "/inputs/audio/case_1.hex"},
 
@@ -10,7 +10,7 @@ module tb_audio_stream #(
     parameter int IMAGES = 4,
     parameter int STALL = 0,
     parameter int RESET_MID = 0,
-    parameter int S0=10, S1=6, S2=7, S3=6, S4=7, S5=6, S6=7, S7=6, S8=7
+    parameter int S0=8, S1=5, S2=7, S3=6, S4=7, S5=5, S6=7, S7=6, S8=7
 );
     localparam int INPUT_GROUPS = (490+P-1)/P;
     localparam int INPUT_AW = (INPUT_GROUPS>1) ? $clog2(INPUT_GROUPS) : 1;

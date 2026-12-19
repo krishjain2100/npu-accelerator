@@ -5,7 +5,7 @@
 //
 // Verification Flow:
 //   1. Runs the stored prompt with kv_cache_en = 1 (KV-cache fast decode mode).
-//   2. Verifies that every token ID is bit-identical to the Python golden reference.
+//   2. Verifies that every logit and generated token ID matches the Python reference.
 //   3. Displays the total cycle count.
 // ============================================================================
 `timescale 1ns / 1ps
@@ -43,6 +43,7 @@ module tb_gpt_decoder_top;
 
     // Golden and capture memories
     logic [15:0]         expected_tokens   [0:SEQ_LEN-1];
+    logic signed [31:0]  expected_logits   [0:(MAX_GEN-PROMPT_LEN)*VOCAB_SIZE-1];
     logic [15:0]         prompt_file_tokens[0:SEQ_LEN-1];
     logic [15:0]         tokens_no_cache   [0:SEQ_LEN-1];
     logic [15:0]         tokens_kv_cache   [0:SEQ_LEN-1];
@@ -99,6 +100,15 @@ module tb_gpt_decoder_top;
     );
 
     int errors;
+    int logits_checked = 0, logit_errors = 0;
+
+    // Compare each logit as the output head computes it. The first one scored is at the last prompt token.
+    always @(posedge clk) if (!reset && dut.u_lm_head.s1_valid)
+        for (int lane = 0; lane < `GPT_P; lane++) if (dut.u_lm_head.s1_ok[lane]) begin
+            logits_checked++;
+            if (dut.u_lm_head.s1_logit[lane] !==
+                expected_logits[(cur_pos_out - (PROMPT_LEN-1))*VOCAB_SIZE + dut.u_lm_head.s1_base + lane]) logit_errors++;
+        end
 
     logic [3:0] prev_state;
     always @(posedge clk) begin
@@ -122,6 +132,7 @@ module tb_gpt_decoder_top;
         // Load prompt and expected tokens
         $readmemh({MEM_DIR, "/", `GPT_PROMPT_TOKENS_FILE}, prompt_file_tokens);
         $readmemh({MEM_DIR, "/", `GPT_EXPECTED_TOKENS_FILE}, expected_tokens);
+        $readmemh({MEM_DIR, "/", `GPT_EXPECTED_LOGITS_FILE}, expected_logits);
 
         for (int i = 0; i < SEQ_LEN; i++) begin
             prompt_token_ids[i] = prompt_file_tokens[i][VOCAB_AW-1:0];
@@ -190,8 +201,12 @@ module tb_gpt_decoder_top;
         end
         $display("==================================================================");
 
+        $display("Logits checked: %0d, mismatches: %0d", logits_checked, logit_errors);
+        if (logit_errors != 0 || logits_checked != (MAX_GEN-PROMPT_LEN)*VOCAB_SIZE)
+            $fatal(1, "[FAILURE] TEST FAILED: %0d of %0d logits differ, %0d expected", logit_errors, logits_checked,
+                   (MAX_GEN-PROMPT_LEN)*VOCAB_SIZE);
         if (errors == 0) begin
-            $display("\n[SUCCESS] TEST PASSED: All generated tokens match Python golden reference bit-for-bit!\n");
+            $display("\n[SUCCESS] TEST PASSED: All %0d logits and all generated token IDs match the Python reference.\n", logits_checked);
         end else begin
             $fatal(1, "[FAILURE] TEST FAILED: Found %0d token mismatches!", errors);
         end

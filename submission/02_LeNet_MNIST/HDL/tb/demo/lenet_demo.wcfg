@@ -3,7 +3,7 @@
    <wave_state>
    </wave_state>
    <db_ref_list>
-      <db_ref path="/home/cs5240045/submission/02_LeNet_MNIST/HDL/tb/demo/lenet_demo.wdb" id="1">
+      <db_ref path="lenet_demo.wdb" id="1">
          <top_modules>
             <top_module name="glbl" />
             <top_module name="tb_demo_lenet" />

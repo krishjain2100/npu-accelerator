@@ -6,6 +6,8 @@ import numpy as np
 P=8
 FACTORS={'c1':5,'c2':8,'c3':3}
 ROM=None
+# right shifts of Conv1, Conv2, Conv3 and FC1; install_weights.py keeps them current
+SHIFTS = (6, 9, 9, 9)
 def signed(value, bits):
     return value-(1<<bits) if value & (1<<(bits-1)) else value
 
@@ -54,7 +56,8 @@ def pool(inp):
     h,w,c=inp.shape
     return inp.reshape(h//2,2,w//2,2,c).max(axis=(1,3))
 
-def forward(x, shifts=(0,2,4,3)):
+def forward(x):
+    shifts=SHIFTS
     p1=pool(conv(x,1,6,5,'c1',shifts[0]))
     p2=pool(conv(p1,6,16,5,'c2',shifts[1]))
     c3=conv(p2,16,120,5,'c3',shifts[2]).reshape(120)

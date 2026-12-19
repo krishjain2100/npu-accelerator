@@ -2,7 +2,7 @@
 `include "gpt_params.svh"
 
 module tb_gpt_decoder_top;
-    parameter ROOT = "/home/cs5240045/submission";
+    parameter ROOT = ".";
     parameter MEM_DIR         = {ROOT, "/05_GPT_TinyStories/HDL/mem/p16"};
     parameter int P           = `GPT_P;   // other values need repacked tables in MEM_DIR
     parameter INPUT_FILE = {ROOT, "/inputs/gpt/case_1.hex"};

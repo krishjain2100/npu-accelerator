@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ROM = ROOT / "mem/lenet/trained/p8_k5"
 P = 8
 FACTORS = {'c1': 5, 'c2': 5, 'c3': 5}
+# right shifts of Conv1, Conv2, Conv3 and FC1; install_weights.py keeps them current
+SHIFTS = (6, 9, 9, 9)
 
 
 def signed(value, bits):
@@ -68,11 +70,14 @@ def reference(image_id):
     rows=unpack_rows(ROOT/f"mem/lenet/tb_custom_input{image_id}.hex",P,8)
     flat=np.array(rows,dtype=np.int64).reshape(-1)[:1024]
     x=flat.reshape(32,32,1)
-    x=pool(conv(x,1,6,5,"c1",0))
-    x=pool(conv(x,6,16,5,"c2",2))
-    x=conv(x,16,120,5,"c3",4).reshape(120)
+    x=pool(conv(x,1,6,5,"c1",SHIFTS[0]))
+    x=pool(conv(x,6,16,5,"c2",SHIFTS[1]))
+    x=conv(x,16,120,5,"c3",SHIFTS[2]).reshape(120)
     w,b=layer("fc1",120,84)
-    x=np.clip((x@w+b+4)>>3,0,127)
+    raw=x@w+b
+    if SHIFTS[3]:
+        raw=(raw+(1<<(SHIFTS[3]-1))) >> SHIFTS[3]
+    x=np.clip(raw,0,127)
     w,b=layer("fc2",84,10)
     return (x@w+b).tolist()
 

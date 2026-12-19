@@ -7,7 +7,9 @@ be checked against include/mlp_params.svh.
 """
 import argparse
 import gzip
+import hashlib
 import struct
+import urllib.request
 from pathlib import Path
 import numpy as np
 import torch
@@ -21,6 +23,13 @@ CHECKPOINT = OUT_DIR / "mlp_fp32.pt"
 
 P = 16
 DIMS = (784, 256, 128, 10)
+FASHION_URL = "https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/"
+FASHION_MD5 = {
+    "train-images-idx3-ubyte.gz": "8d4fb7e6c68d591d4c3dfef9ec88bf0d",
+    "train-labels-idx1-ubyte.gz": "25c81989df183df01b3e8a0aad5dffbe",
+    "t10k-images-idx3-ubyte.gz": "bef4ecab320f06d8554ea6380940ec79",
+    "t10k-labels-idx1-ubyte.gz": "bb300cfdad3c16e7a12a480ee83cd310",
+}
 IN_QMAX = 127  # input pixels quantized to [0, 127], scale 1/127
 CALIB_SAMPLES = 10000
 CALIB_PCT = 0.9999
@@ -44,18 +53,27 @@ class MLP(nn.Module):
         return out
 
 
+def fetch_fmnist(path):
+    """Download one official FashionMNIST file if it is missing."""
+    if path.exists():
+        return
+    print(f"Downloading {path.name}", flush=True)
+    with urllib.request.urlopen(FASHION_URL + path.name, timeout=120) as response:
+        data = response.read()
+    if hashlib.md5(data).hexdigest() != FASHION_MD5[path.name]:
+        raise ValueError(f"checksum mismatch: {path.name}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
 def load_fmnist(train):
-    # Read the official IDX files directly so waveform generation does not
-    # depend on torchvision being installed in the simulator environment.
+    # Read the official IDX files directly, so torchvision is not needed.
     raw = DATA_DIR / "FashionMNIST" / "raw"
     prefix = "train" if train else "t10k"
     image_path = raw / f"{prefix}-images-idx3-ubyte.gz"
     label_path = raw / f"{prefix}-labels-idx1-ubyte.gz"
-    if not image_path.exists() or not label_path.exists():
-        raise FileNotFoundError(
-            f"FashionMNIST IDX files missing in {raw}; download from "
-            "https://github.com/zalandoresearch/fashion-mnist/tree/master/data/fashion"
-        )
+    fetch_fmnist(image_path)
+    fetch_fmnist(label_path)
     with gzip.open(image_path, "rb") as f:
         magic, count, rows, cols = struct.unpack(">IIII", f.read(16))
         if magic != 2051 or (rows, cols) != (28, 28):
@@ -92,8 +110,8 @@ def requant_params(m):
     return M, S
 
 
-def train(epochs=20, batch=128, lr=1e-3):
-    torch.manual_seed(0)
+def train(epochs=20, batch=128, lr=1e-3, seed=0):
+    torch.manual_seed(seed)
     xtr_u8, ytr = load_fmnist(train=True)
     xtr = input_to_float(quantize_input(xtr_u8))
     model = MLP()
@@ -164,9 +182,13 @@ def quantize(model):
 
 
 def main():
+    global DATA_DIR, OUT_DIR, CHECKPOINT
     ap = argparse.ArgumentParser()
     ap.add_argument("--retrain", action="store_true", help="train even if the checkpoint exists")
+    ap.add_argument("--data-dir", type=Path, default=DATA_DIR, help="folder holding FashionMNIST/raw")
+    ap.add_argument("--outdir", type=Path, default=OUT_DIR)
     args = ap.parse_args()
+    DATA_DIR, OUT_DIR, CHECKPOINT = args.data_dir, args.outdir, args.outdir / "mlp_fp32.pt"
 
     Wq, bq, Ms, Ss = quantize(load_model(args.retrain))
     for l, (M, S) in enumerate(zip(Ms, Ss)):

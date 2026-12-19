@@ -444,7 +444,7 @@ module audioCNN #(
                     end
                     TERM: begin
                         if (term[e]+((stage[e]==9) ? POOL_PAR : K_PAR)>=terms(stage[e]))
-                            state[e] <= (stage[e]==9) ? WRITE : MAC_WAIT;
+                            state[e] <= state_t'((stage[e]==9) ? WRITE : MAC_WAIT);
                         else
                             term[e] <= term[e]+((stage[e]==9) ? POOL_PAR : K_PAR);
                     end

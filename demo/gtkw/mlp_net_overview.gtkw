@@ -1,0 +1,50 @@
+[*] mlp net demo: 4 FashionMNIST test images end to end
+[sst_expanded] 0
+[sst_width] 1
+[signals_width] 330
+@200
+-Control
+@28
+tb_demo_mlp_net.reset
+tb_demo_mlp_net.start
+tb_demo_mlp_net.busy
+tb_demo_mlp_net.done
+^1 ../demo/gtkw/net_state.flt
+@2024
++{net state} tb_demo_mlp_net.net_state[2:0]
+@24
++{image} tb_demo_mlp_net.img
+@200
+-Layers (784->256, 256->128, 128->10)
+@28
+[color] 2
++{L0 busy (FC1)} tb_demo_mlp_net.l0_busy
+[color] 2
++{L1 busy (FC2)} tb_demo_mlp_net.l1_busy
+[color] 2
++{L2 busy (FC3)} tb_demo_mlp_net.l2_busy
+tb_demo_mlp_net.l0_out_we
+tb_demo_mlp_net.l1_out_we
+tb_demo_mlp_net.l2_out_we
+@200
+-Result
+@24
+[color] 3
++{pred_class (hardware)} tb_demo_mlp_net.pred_class[3:0]
+[color] 4
++{golden pred (python)} tb_demo_mlp_net.golden_pred[3:0]
+[color] 4
++{true label} tb_demo_mlp_net.true_label[3:0]
+@28
+tb_demo_mlp_net.result_valid
+[color] 4
++{correct} tb_demo_mlp_net.correct
+@200
+-Checker (mismatches vs python)
+@24
+[color] 1
++{h1 mismatches} tb_demo_mlp_net.h1_bad
+[color] 1
++{h2 mismatches} tb_demo_mlp_net.h2_bad
+[color] 1
++{logit mismatches} tb_demo_mlp_net.logit_bad

@@ -2,7 +2,7 @@
 import numpy as np
 
 # Calibrated constants, also set in common/HDL/include/mlp_params.svh.
-QUANT = {'M0': 25711, 'S0': 25, 'M1': 24668, 'S1': 24}
+QUANT = {'M0': 24639, 'S0': 25, 'M1': 26331, 'S1': 24}
 
 def forward(x, weights, biases, quant):
     h1 = ((x @ weights[0] + biases[0]) * quant['M0'] + (1 << (quant['S0']-1))) >> quant['S0']
